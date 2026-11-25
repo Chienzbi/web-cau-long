@@ -262,18 +262,36 @@
       "aId": "id_mwj6hs9j_ntufsq9u",
       "bId": "id_mwj6hs9j_59erfxos",
       "round": 1,
-      "sets": null,
-      "scoreA": null,
-      "scoreB": null
+      "sets": [
+        [
+          21,
+          19
+        ],
+        [
+          22,
+          24
+        ]
+      ],
+      "scoreA": 43,
+      "scoreB": 43
     },
     {
       "id": "id_mwmx4ob5_3s0sku3w",
       "aId": "id_mwj6hs9j_bb3x8c36",
       "bId": "id_mwj6hs9j_hemgfo7t",
       "round": 2,
-      "sets": null,
-      "scoreA": null,
-      "scoreB": null
+      "sets": [
+        [
+          21,
+          12
+        ],
+        [
+          21,
+          13
+        ]
+      ],
+      "scoreA": 42,
+      "scoreB": 25
     },
     {
       "id": "id_mwmx4ob5_5rbeq6lp",
@@ -325,9 +343,18 @@
       "aId": "id_mwj6hs9j_5f9fnpbf",
       "bId": "id_mwj6hs9j_8ct0r7hu",
       "round": 3,
-      "sets": null,
-      "scoreA": null,
-      "scoreB": null
+      "sets": [
+        [
+          21,
+          16
+        ],
+        [
+          21,
+          17
+        ]
+      ],
+      "scoreA": 42,
+      "scoreB": 33
     },
     {
       "id": "id_mwmx4ob5_i3sm2jnt",
@@ -343,9 +370,18 @@
       "aId": "id_mwj6hs9j_bb3x8c36",
       "bId": "id_mwj6hs9j_zuxu9r2d",
       "round": 4,
-      "sets": null,
-      "scoreA": null,
-      "scoreB": null
+      "sets": [
+        [
+          21,
+          7
+        ],
+        [
+          16,
+          21
+        ]
+      ],
+      "scoreA": 37,
+      "scoreB": 28
     },
     {
       "id": "id_mwmx4ob5_1ca608kc",
@@ -361,9 +397,18 @@
       "aId": "id_mwj6hs9j_6gzwx11o",
       "bId": "id_mwj6hs9j_537wq6c8",
       "round": 4,
-      "sets": null,
-      "scoreA": null,
-      "scoreB": null
+      "sets": [
+        [
+          19,
+          21
+        ],
+        [
+          21,
+          17
+        ]
+      ],
+      "scoreA": 40,
+      "scoreB": 38
     },
     {
       "id": "id_mwmx4ob5_ywy5sj04",
@@ -487,9 +532,18 @@
       "aId": "id_mwj6hs9j_5f9fnpbf",
       "bId": "id_mwj6hs9j_59erfxos",
       "round": 8,
-      "sets": null,
-      "scoreA": null,
-      "scoreB": null
+      "sets": [
+        [
+          21,
+          15
+        ],
+        [
+          19,
+          21
+        ]
+      ],
+      "scoreA": 40,
+      "scoreB": 36
     },
     {
       "id": "id_mwmx4ob5_p99jg8bf",
@@ -505,9 +559,18 @@
       "aId": "id_mwj6hs9j_6gzwx11o",
       "bId": "id_mwj6hs9j_hemgfo7t",
       "round": 8,
-      "sets": null,
-      "scoreA": null,
-      "scoreB": null
+      "sets": [
+        [
+          21,
+          9
+        ],
+        [
+          14,
+          21
+        ]
+      ],
+      "scoreA": 35,
+      "scoreB": 30
     },
     {
       "id": "id_mwmx4ob5_mhq46uds",
@@ -532,9 +595,18 @@
       "aId": "id_mwj6hs9j_zuxu9r2d",
       "bId": "id_mwj6hs9j_hemgfo7t",
       "round": 9,
-      "sets": null,
-      "scoreA": null,
-      "scoreB": null
+      "sets": [
+        [
+          21,
+          7
+        ],
+        [
+          21,
+          8
+        ]
+      ],
+      "scoreA": 42,
+      "scoreB": 15
     },
     {
       "id": "id_mwmx4ob5_xt4l4tsr",
