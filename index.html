@@ -335,6 +335,7 @@ tbody tr.top{background:#edfbf7}
         </div>
         <div class="info-strip">🔒 Dữ liệu chỉ lưu trong trình duyệt bằng localStorage, không cần Internet hoặc tài khoản. Hãy nhấn “Sao lưu” thường xuyên để tránh mất dữ liệu khi xóa lịch sử duyệt web hoặc chuyển máy. File này không tự đồng bộ giữa các thiết bị.</div>
       </section>
+    
     <!--AN_SECTION_START-->
       <section id="analysis" class="view" aria-label="Phân tích video trận đấu">
         <div class="section-heading"><div><h2>Phân tích video trận</h2><p>Mở video trận, đánh dấu 4 góc sân và gán tên 4 VĐV. Trang vẽ tên, vòng dưới chân, quãng đường chạy và bản đồ sân lên video. Video được xử lý ngay trên máy bạn, không tải lên đâu cả (lần đầu cần Internet để tải mô hình nhận diện khoảng 6 MB).</p></div></div>
@@ -941,6 +942,8 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
   if(ios)show('Cài thành ứng dụng: bấm nút Chia sẻ (hình ô vuông có mũi tên) rồi chọn "Thêm vào Màn hình chính".',false);
 })();
 </script>
+
+
 <!--AN_STYLE_START-->
 <style>
 .an-steps{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
@@ -998,7 +1001,7 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
   };
 
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  function status(msg, err) { const el = $('anStatus'); el.textContent = msg; el.style.color = err ? '#9f1239' : ''; }
+  function status(msg, err) { const el = $('anStatus'); el.textContent = msg; el.style.color = err ? '#9f1239' : ''; if (err) CL.notify(msg, 'error'); }
   const S = () => Math.max(0.55, (cv.width || 1560) / 1560);
   const slotName = i => ($('anName' + i).value.trim() || 'VĐV ' + (i + 1)).slice(0, 14);
 
@@ -1187,26 +1190,38 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
     }
   }
 
+  // Người giả lập từ chỗ bấm (coi chỗ bấm là giữa thân người): ước lượng chiều cao người theo tỉ lệ pixel/mét tại vị trí đó
+  function manualPerson(x, y) {
+    const vh = video.videoHeight, c0 = applyH(A.H, x, y), c1 = applyH(A.H, x + 1, y), c2 = applyH(A.H, x, y + 1);
+    const mpp = Math.max(1e-4, Math.max(cdist(c0, c1), cdist(c0, c2)));        // mét trên 1 pixel tại đây
+    const ph = Math.min(0.6 * vh, Math.max(0.06 * vh, 1.7 / mpp));              // chiều cao người ~1,7 m tính ra pixel
+    const foot = [x, y + 0.5 * ph], head = { x, y: y - 0.45 * ph, v: 1 };
+    const lm = Array.from({ length: 33 }, () => ({ x, y, v: 0 }));
+    lm[0] = head; lm[27] = { x: foot[0], y: foot[1], v: 1 }; lm[28] = { x: foot[0], y: foot[1], v: 1 };
+    const court = applyH(A.H, foot[0], foot[1]);
+    return { lm, foot, court, c: [x, y], ph, conf: 0, manual: true };
+  }
   async function assignAt(x, y) {
     try {
-      await ensureModel();
       if (!A.H) { status('Hãy hiệu chỉnh sân trước (bước 3).', true); return; }
-      status('Đang tìm người trong khung hình… (vài giây)'); await new Promise(r => setTimeout(r, 40));
-      const people = detectTiled();
-      if (!people.length) { status('Không nhận ra ai trong khung hình này. Thử "Tìm người: Kỹ", kiểm tra khung sân, hoặc tua tới đoạn thấy rõ người.', true); return; }
+      let modelOk = true, modelErr = '';
+      try { await ensureModel(); } catch (e) { modelOk = false; modelErr = e.message || String(e); }
+      let people = [];
+      if (modelOk) { status('Đang tìm người trong khung hình… (vài giây)'); await new Promise(r => setTimeout(r, 40)); people = detectTiled(); }
       let best = null, bd = Infinity;
       for (const p of people) {
         const d = Math.hypot(p.c[0] - x, p.c[1] - y) / Math.max(60, p.ph);   // khoảng cách tới thân, tính theo chiều cao người
         if (d < bd) { bd = d; best = p; }
       }
-      if (!best || bd > 0.9) { status('Không có người nào ở chỗ bạn bấm. Hãy bấm vào thân người.', true); return; }
+      let manual = false;
+      if (!best || bd > 0.9) { best = manualPerson(x, y); manual = true; }
       const dup = A.slots.findIndex((q, i) => i !== A.assignIdx && q.pos && cdist(q.pos, best.court) < 0.6);
       if (dup >= 0) { status('Người này đã được gán cho "' + slotName(dup) + '". Hãy bấm vào người khác (hoặc chọn "' + slotName(dup) + '" để gán lại).', true); return; }
       const s = A.slots[A.assignIdx];
       s.pos = best.court.slice(); s.anchor = best.court.slice(); s.lm = best.lm; s.foot = best.foot; s.lastT = video.currentTime;
       A.lastT = video.currentTime;
       const next = A.slots.findIndex(q => !q.pos);
-      status('Đã gán "' + slotName(A.assignIdx) + '". ' + (next >= 0 ? 'Chọn tiếp: ' + slotName(next) + '.' : 'Đủ 4 người, bấm Phát để theo dõi.'));
+      status((!modelOk ? 'Không tải được mô hình nhận diện (cần Internet: ' + modelErr + ') nên chỉ đặt vị trí theo chỗ bạn bấm, chưa theo dõi tự động được. ' : manual ? 'Mô hình không nhận ra người ở chỗ này nên đặt theo chỗ bạn bấm (có thể lệch một chút). ' : '') + 'Đã gán "' + slotName(A.assignIdx) + '". ' + (next >= 0 ? 'Chọn tiếp: ' + slotName(next) + '.' : 'Đủ 4 người, bấm Phát để theo dõi.'));
       A.assignIdx = next; renderSlots(); setPointer();
     } catch (e) { console.error(e); status('Lỗi: ' + (e.message || e), true); }
   }
@@ -1337,7 +1352,7 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
   }
 
   /* ---------- Giao diện ---------- */
-  function setPointer() { cv.style.pointerEvents = (A.mode === 'calib' || A.assignIdx >= 0) ? 'auto' : 'none'; cv.style.cursor = 'crosshair'; }
+  function setPointer() { cv.style.pointerEvents = (A.mode === 'calib' || (A.H && A.hasVideo)) ? 'auto' : 'none'; cv.style.cursor = (A.mode === 'calib' || A.assignIdx >= 0) ? 'crosshair' : 'default'; }
   function renderSlots() {
     for (let i = 0; i < 4; i++) {
       const b = $('anSlot' + i);
@@ -1361,7 +1376,8 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
       applyCalib(A.pts.slice(), $('anView').value);
       try { localStorage.setItem(CALIB_KEY, JSON.stringify({ pts: A.pts, view: A.view, vw: video.videoWidth, vh: video.videoHeight })); } catch (e) {}
       A.mode = 'idle'; setPointer();
-      status('Đã hiệu chỉnh sân. Kiểm tra khung trắng khớp vạch sân; nếu lệch, bấm "Hiệu chỉnh lại". Sau đó chọn tên ở bước 4.');
+      A.assignIdx = A.slots.findIndex(q => !q.pos); renderSlots(); setPointer();
+      status('Đã hiệu chỉnh sân. Kiểm tra khung trắng khớp vạch sân; nếu lệch, bấm "Hiệu chỉnh sân" làm lại. Tiếp theo: bấm vào người "' + slotName(Math.max(0, A.assignIdx)) + '" trong video (tua tới đoạn thấy rõ cả 4 người).');
     } catch (e) { A.pts = []; A.mode = 'idle'; setPointer(); status(e.message, true); }
     draw();
   }
@@ -1397,11 +1413,11 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
       if (!A.H) { status('Hãy hiệu chỉnh sân trước (bước 3).', true); return; }
       if (A.mode === 'calib') return;
       video.pause();
-      A.assignIdx = A.assignIdx === i ? -1 : i; renderSlots(); setPointer();
+      A.assignIdx = i; renderSlots(); setPointer();
       if (A.assignIdx >= 0) {
         status('Bấm vào người "' + slotName(i) + '" trong video (tua tới đoạn thấy rõ cả 4 người).');
         try { await ensureModel(); if (A.assignIdx === i) status('Bấm vào người "' + slotName(i) + '" trong video.'); }
-        catch (e) { A.assignIdx = -1; renderSlots(); setPointer(); status('Không tải được mô hình (cần Internet): ' + (e.message || e), true); }
+        catch (e) { status('Không tải được mô hình nhận diện (cần Internet): ' + (e.message || e) + '. Vẫn bấm vào người để đặt vị trí tay, nhưng chưa theo dõi tự động được.', true); }
       }
     };
   }
@@ -1462,7 +1478,14 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
     if (A.mode === 'calib') {
       A.pts.push([x, y]);
       if (A.pts.length === 4) finishCalib(); else { calibHint(); draw(); }
-    } else if (A.assignIdx >= 0) assignAt(x, y);
+    } else if (A.H) {
+      if (A.assignIdx < 0) {
+        const next = A.slots.findIndex(q => !q.pos);
+        if (next < 0) { status('Đã gán đủ 4 người. Muốn gán lại thì chọn một tên ở bước 4 rồi bấm vào người đó.'); return; }
+        video.pause(); A.assignIdx = next; renderSlots(); setPointer();
+      }
+      assignAt(x, y);
+    }
   });
   document.querySelector('.nav button[data-tab="analysis"]').addEventListener('click', fillMatches);
   $('anMatch').addEventListener('focus', fillMatches);
