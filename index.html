@@ -237,7 +237,7 @@ tbody tr.top{background:#edfbf7}
   .stat{padding:8px 4px;text-align:center}
   .stat b{font-size:18px}
   .stat small{font-size:10px;line-height:1.2;margin-top:2px}
-  .nav{position:fixed;left:0;right:0;bottom:0;z-index:50;margin:0;padding:6px 6px calc(6px + env(safe-area-inset-bottom));gap:2px;overflow:visible;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:#ffffffee;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid #cfe3f1;box-shadow:0 -6px 24px #0a41671a}
+  .nav{position:fixed;left:0;right:0;bottom:0;z-index:50;margin:0;padding:6px 6px calc(6px + env(safe-area-inset-bottom));gap:2px;overflow:visible;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:#ffffffee;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid #cfe3f1;box-shadow:0 -6px 24px #0a41671a}
   .nav button{flex-direction:column;justify-content:center;gap:3px;padding:6px 2px;min-width:0;white-space:normal;text-align:center;font-size:10px;line-height:1.2;border-radius:10px;border-color:transparent;background:transparent}
   .nav button.active{background:#0b84c6;color:#fff}
   .nav button .num{width:20px;height:20px;font-size:10px}
@@ -290,6 +290,7 @@ tbody tr.top{background:#edfbf7}
       <button data-tab="matches"><span class="num">3</span> Lịch & tỷ số</button>
       <button data-tab="ranking"><span class="num">4</span> Bảng xếp hạng</button>
       <button data-tab="rules"><span class="num">5</span> Thể lệ</button>
+      <button data-tab="analysis"><span class="num">6</span> Phân tích</button>
     </nav>
 
     <main>
@@ -334,6 +335,33 @@ tbody tr.top{background:#edfbf7}
         </div>
         <div class="info-strip">🔒 Dữ liệu chỉ lưu trong trình duyệt bằng localStorage, không cần Internet hoặc tài khoản. Hãy nhấn “Sao lưu” thường xuyên để tránh mất dữ liệu khi xóa lịch sử duyệt web hoặc chuyển máy. File này không tự đồng bộ giữa các thiết bị.</div>
       </section>
+    <!--AN_SECTION_START-->
+      <section id="analysis" class="view" aria-label="Phân tích video trận đấu">
+        <div class="section-heading"><div><h2>Phân tích video trận</h2><p>Mở video trận, đánh dấu 4 góc sân và gán tên 4 VĐV. Trang vẽ tên, vòng dưới chân, quãng đường chạy và bản đồ sân lên video. Video được xử lý ngay trên máy bạn, không tải lên đâu cả (lần đầu cần Internet để tải mô hình nhận diện khoảng 6 MB).</p></div></div>
+        <div class="card an-steps">
+          <div class="an-step"><b>1</b><div><label for="anMatch">Chọn trận để lấy tên 4 VĐV (hoặc tự nhập)</label><select id="anMatch" class="input"></select>
+            <div class="an-names"><input class="input" id="anName0" maxlength="14" placeholder="VĐV 1 (đội A)" /><input class="input" id="anName1" maxlength="14" placeholder="VĐV 2 (đội A)" /><input class="input" id="anName2" maxlength="14" placeholder="VĐV 3 (đội B)" /><input class="input" id="anName3" maxlength="14" placeholder="VĐV 4 (đội B)" /></div></div></div>
+          <div class="an-step"><b>2</b><div><label for="anFile">Chọn video trận đấu (MP4)</label><input class="input" id="anFile" type="file" accept="video/*" /></div></div>
+          <div class="an-step"><b>3</b><div><label for="anView">Hiệu chỉnh sân: bấm 4 góc ngoài của sân đôi</label>
+            <div class="an-row"><select id="anView" class="input an-auto"><option value="end">Camera nhìn dọc sân (từ đầu sân)</option><option value="side">Camera nhìn ngang sân (từ cạnh sân)</option></select><button class="btn sm primary" id="anCalib" type="button">Hiệu chỉnh sân</button><button class="btn sm ghost" id="anReuse" type="button" disabled>Dùng lại lần trước</button></div>
+            <p class="sub" style="margin:6px 0 0">Thứ tự 4 góc theo hình camera thấy: gần-trái → gần-phải → xa-phải → xa-trái.</p></div></div>
+          <div class="an-step"><b>4</b><div><label>Gán tên: chọn một tên rồi bấm vào người đó trong video</label>
+            <div class="an-row"><button class="btn sm an-slot" id="anSlot0" type="button" style="--c:#2dd4bf"></button><button class="btn sm an-slot" id="anSlot1" type="button" style="--c:#3b82f6"></button><button class="btn sm an-slot" id="anSlot2" type="button" style="--c:#f59e0b"></button><button class="btn sm an-slot" id="anSlot3" type="button" style="--c:#ec4899"></button></div>
+            <div class="an-row" style="margin-top:8px"><select id="anQuality" class="input an-auto"><option value="normal">Tìm người: Thường</option><option value="high">Tìm người: Kỹ (nhiều ô hơn, chậm hơn)</option></select><label class="an-check"><input type="checkbox" id="anTrack" checked /> Nhận diện khi phát</label></div></div></div>
+        </div>
+        <div class="an-stage" id="anStage"><video id="anVideo" playsinline preload="auto"></video><canvas id="anCanvas"></canvas><div class="an-empty" id="anEmpty">Chọn file video ở bước 2</div></div>
+        <div class="an-bar"><button class="btn sm primary" id="anPlay" type="button">▶ Phát</button><input id="anSeek" type="range" min="0" max="1000" value="0" aria-label="Tua video" /><span id="anTime" class="an-time">00:00.0 / 00:00.0</span></div>
+        <div class="an-bar">
+          <select id="anSpeed" class="input an-auto" aria-label="Tốc độ phát"><option value="1">1×</option><option value="0.5">0,5×</option><option value="0.25">0,25×</option></select>
+          <select id="anPhase" class="input an-auto" aria-label="Pha"><option>--</option><option>Giao cầu</option><option>Đang đánh cầu</option><option>Nghỉ giữa pha</option></select>
+          <button class="btn sm" id="anShotMinus" type="button">− Cú đánh</button><button class="btn sm" id="anShotPlus" type="button" title="Phím tắt: S">+ Cú đánh</button>
+          <button class="btn sm ghost" id="anReset" type="button">Đặt lại số liệu</button><button class="btn sm ghost" id="anCsv" type="button">⬇ Xuất CSV</button>
+          <label class="an-check"><input type="checkbox" id="anShowCourt" checked /> Hiện khung sân</label>
+        </div>
+        <div class="info-strip" id="anStatus">Chọn trận và video để bắt đầu.</div>
+        <p class="sub">Lưu ý: vị trí và quãng đường là ước tính từ video, độ chính xác phụ thuộc góc quay và việc người bị che. Số cú đánh do bạn bấm tay. Tốc độ cầu không được đo.</p>
+      </section>
+<!--AN_SECTION_END-->
     </main>
     <footer class="footer"><span>BADMINTON AO LÀNG CUP</span><span>Đôi nam nữ và đôi nam · Vòng tròn một lượt · 2 set/trận · Thắng 2–0 +3, hòa 1–1 +1</span></footer>
   </div>
@@ -877,6 +905,7 @@ tbody tr.top{background:#edfbf7}
   function csvEscape(v){const s=String(v??'');return `"${s.replace(/"/g,'""')}"`}
   $('csvBtn').onclick=()=>{if(!state.teams.length){notify('Chưa có đội để xuất.','error');return}const rows=[['Hạng','Đội','Loại đội','VĐV 1','VĐV 2','Số trận','Thắng','Hòa','Thua','Điểm xếp hạng','Điểm ghi','Điểm thua','Hiệu số','Căn cứ xếp hạng'],...standings().map(s=>[s.rank,teamName(s.team),teamKind(s.team),getPlayer(s.team.maleId)?.name,teamSecondPlayer(s.team)?.name,s.played,s.wins,s.draws,s.losses,fmtPoints(s.points),s.scored,s.conceded,s.diff,s.reason])];download('\ufeff'+rows.map(r=>r.map(csvEscape).join(',')).join('\r\n'),'bang-xep-hang-cau-long.csv','text/csv;charset=utf-8');notify('Đã xuất bảng xếp hạng CSV.')};
   $('printBtn').onclick=()=>window.print();
+  window.__cauLong={state:()=>state,notify,switchTab};
   render();
   // Máy BTC mở lần đầu (chưa có dữ liệu): tự lấy dữ liệu đang đăng trên web.
   if(!VIEWER&&/^https?:$/.test(location.protocol)&&!state.players.length&&!state.teams.length&&!state.matches.length)pullFromWeb(false);
@@ -912,5 +941,534 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
   if(ios)show('Cài thành ứng dụng: bấm nút Chia sẻ (hình ô vuông có mũi tên) rồi chọn "Thêm vào Màn hình chính".',false);
 })();
 </script>
+<!--AN_STYLE_START-->
+<style>
+.an-steps{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.an-step{display:flex;gap:12px;align-items:flex-start;min-width:0}
+.an-step>b{flex:none;width:26px;height:26px;border-radius:50%;background:#0b84c6;color:#fff;display:grid;place-items:center;font-size:13px}
+.an-step>div{flex:1;min-width:0}
+.an-step>div>label{display:block;font-weight:700;font-size:13px;margin-bottom:6px;color:#0a4167}
+.an-names{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.an-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.an-auto{width:auto!important;max-width:100%}
+.an-check{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#335b78}
+.an-check input{width:auto}
+.an-slot{border-left:6px solid var(--c)}
+.an-slot.on{background:#0b84c6;color:#fff}
+.an-stage{position:relative;margin:16px 0 0;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:16/9}
+.an-stage video{display:block;width:100%;height:100%;object-fit:contain}
+.an-stage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.an-empty{position:absolute;inset:0;display:grid;place-items:center;color:#9fb6c8;font-size:14px;text-align:center;padding:20px}
+.an-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.an-bar input[type=range]{flex:1 1 160px;width:auto}
+.an-time{font-size:12px;color:#335b78;font-variant-numeric:tabular-nums}
+@media(max-width:640px){.an-names{grid-template-columns:minmax(0,1fr)}.an-step{gap:10px}}
+.an-step select,.an-step input{max-width:100%}
+</style>
+<!--AN_STYLE_END-->
+<!--AN_SCRIPT_START-->
+<script>
+/* Phân tích video trận: nhận diện người (MediaPipe Pose, chạy ngay trên máy), hiệu chỉnh sân bằng 4 góc,
+   theo dõi 4 VĐV theo tên, vẽ tên / vòng dưới chân / quãng đường / bản đồ sân lên video. */
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const CL = window.__cauLong;
+  if (!CL || !$('analysis')) return;
+
+  const LIB = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+  const MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+  const CW = 6.1, CL_LEN = 13.4, NET = 6.7;            // sân đôi (m): rộng, dài, vị trí lưới
+  const COLORS = ['#2dd4bf', '#3b82f6', '#f59e0b', '#ec4899'];
+  const CALIB_KEY = 'badminton_court_calib_v1';
+  const COURT_PTS = {
+    end: [[0, 0], [CW, 0], [CW, CL_LEN], [0, CL_LEN]],   // camera nhìn dọc sân (từ đầu sân)
+    side: [[0, 0], [0, CL_LEN], [CW, CL_LEN], [CW, 0]]   // camera nhìn ngang sân (từ cạnh sân)
+  };
+  const CORNER_NAMES = ['gần-trái', 'gần-phải', 'xa-phải', 'xa-trái'];
+  const FONT = '"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif';
+
+  const video = $('anVideo'), cv = $('anCanvas'), ctx = cv.getContext('2d');
+  const off = document.createElement('canvas'), offCtx = off.getContext('2d');
+  let landmarker = null, loading = null;
+  const A = {
+    mode: 'idle', pts: [], H: null, Hinv: null, view: 'end', assignIdx: -1,
+    shots: 0, lastT: -1, lastDetectAt: 0, lastSearchAt: 0, steps: 0, stepMs: 0, seekTimer: 0, hasVideo: false, delegate: '', url: '',
+    slots: [0, 1, 2, 3].map(i => ({ color: COLORS[i], pos: null, anchor: null, lm: null, foot: null, lastT: -Infinity, dist: 0, vmax: 0, spd: 0 }))
+  };
+
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  function status(msg, err) { const el = $('anStatus'); el.textContent = msg; el.style.color = err ? '#9f1239' : ''; }
+  const S = () => Math.max(0.55, (cv.width || 1560) / 1560);
+  const slotName = i => ($('anName' + i).value.trim() || 'VĐV ' + (i + 1)).slice(0, 14);
+
+  /* ---------- Hình học: đồng nhất (homography) ---------- */
+  function solve(Am, b) {
+    const n = b.length, M = Am.map((r, i) => [...r, b[i]]);
+    for (let c = 0; c < n; c++) {
+      let p = c;
+      for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+      if (Math.abs(M[p][c]) < 1e-12) return null;
+      [M[c], M[p]] = [M[p], M[c]];
+      for (let r = 0; r < n; r++) {
+        if (r === c) continue;
+        const f = M[r][c] / M[c][c];
+        for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k];
+      }
+    }
+    return M.map((r, i) => r[n] / r[i]);
+  }
+  function homography(src, dst) {
+    const Am = [], b = [];
+    for (let i = 0; i < 4; i++) {
+      const [x, y] = src[i], [u, v] = dst[i];
+      Am.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u);
+      Am.push([0, 0, 0, x, y, 1, -v * x, -v * y]); b.push(v);
+    }
+    const h = solve(Am, b);
+    return h ? [...h, 1] : null;
+  }
+  const applyH = (h, x, y) => { const w = h[6] * x + h[7] * y + h[8]; return [(h[0] * x + h[1] * y + h[2]) / w, (h[3] * x + h[4] * y + h[5]) / w]; };
+
+  function applyCalib(pts, view) {
+    const cp = COURT_PTS[view], H = homography(pts, cp), Hinv = homography(cp, pts);
+    if (!H || !Hinv) throw new Error('4 điểm không hợp lệ (thẳng hàng?). Hãy bấm lại.');
+    A.pts = pts; A.view = view; A.H = H; A.Hinv = Hinv;
+  }
+
+  /* ---------- Mô hình nhận diện ---------- */
+  async function ensureModel() {
+    if (landmarker) return landmarker;
+    if (!loading) {
+      loading = (async () => {
+        status('Đang tải mô hình nhận diện (khoảng 6 MB, lần đầu hơi lâu)…');
+        const mod = await import(LIB + '/vision_bundle.mjs');
+        const fileset = await mod.FilesetResolver.forVisionTasks(LIB + '/wasm');
+        const make = delegate => mod.PoseLandmarker.createFromOptions(fileset, {
+          baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: 'IMAGE', numPoses: 6,
+          minPoseDetectionConfidence: 0.4, minPosePresenceConfidence: 0.4, minTrackingConfidence: 0.4
+        });
+        const warm = lm => { const c = document.createElement('canvas'); c.width = c.height = 64; lm.detect(c); };
+        try { landmarker = await make('GPU'); warm(landmarker); A.delegate = 'GPU'; }
+        catch (e) { landmarker = await make('CPU'); warm(landmarker); A.delegate = 'CPU'; }
+        status('Đã tải mô hình nhận diện (' + A.delegate + ').');
+        return landmarker;
+      })();
+    }
+    try { return await loading; } catch (e) { loading = null; throw e; }
+  }
+
+  // Vùng chứa sân trong khung hình (mở rộng lên trên để lấy phần đầu người)
+  function courtRegion() {
+    const vw = video.videoWidth, vh = video.videoHeight;
+    const xs = A.pts.map(p => p[0]), ys = A.pts.map(p => p[1]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), w = x1 - x0, h = y1 - y0;
+    const X0 = Math.max(0, x0 - 0.12 * w), X1 = Math.min(vw, x1 + 0.12 * w), Y0 = Math.max(0, y0 - 0.3 * h), Y1 = Math.min(vh, y1 + 0.1 * h);
+    return { x: X0, y: Y0, w: Math.max(64, X1 - X0), h: Math.max(64, Y1 - Y0) };
+  }
+  // Chia vùng sân thành các ô chồng lấn: người ở xa nhỏ nên phải phóng to từng ô mới nhận ra được
+  function tiles() {
+    const vw = video.videoWidth, vh = video.videoHeight, R = courtRegion(), high = $('anQuality').value === 'high';
+    const tw = Math.min(R.w, Math.max(320, vw * (high ? 0.333 : 0.5))), th = Math.min(R.h, Math.max(260, vh * (high ? 0.47 : 0.58)));
+    const out = [], sx = tw * 0.55, sy = th * 0.55;
+    for (let y = R.y; ; y += sy) {
+      const yy = Math.min(y, R.y + R.h - th);
+      for (let x = R.x; ; x += sx) {
+        out.push({ x: Math.min(x, R.x + R.w - tw), y: yy, w: tw, h: th });
+        if (x + tw >= R.x + R.w - 0.5) break;
+      }
+      if (y + th >= R.y + R.h - 0.5) break;
+    }
+    return out;
+  }
+
+  // Cắt một vùng của khung hình, phóng to rồi nhận diện. Trả về người: { lm: 33 điểm (pixel video), foot: [px,py], court: [x,y] mét, conf }
+  function detectCrop(r) {
+    const vw = video.videoWidth, vh = video.videoHeight, sc = Math.min(2, 900 / Math.max(r.w, r.h));
+    off.width = Math.max(32, Math.round(r.w * sc)); off.height = Math.max(32, Math.round(r.h * sc));
+    offCtx.drawImage(video, r.x, r.y, r.w, r.h, 0, 0, off.width, off.height);
+    const out = [];
+    for (const arr of landmarker.detect(off).landmarks || []) {
+      const lm = arr.map(p => ({ x: r.x + p.x * r.w, y: r.y + p.y * r.h, v: p.visibility ?? 1 }));
+      let ft = [27, 28].map(i => lm[i]).filter(p => p.v > 0.15);
+      if (!ft.length) ft = [29, 30, 31, 32].map(i => lm[i]).filter(p => p.v > 0.15);
+      if (!ft.length) continue;
+      const fx = ft.reduce((s, p) => s + p.x, 0) / ft.length, fy = ft.reduce((s, p) => s + p.y, 0) / ft.length;
+      const ph = fy - lm[0].y;
+      if (ph < 0.04 * vh || ph > 0.9 * vh) continue;                               // nhiễu: chân phải nằm dưới đầu, kích thước hợp lý
+      const e = 0.025;                                                              // người bị cắt ở mép ô (chân/đầu bị đoán sai): bỏ, ô khác sẽ thấy đủ người
+      if ((fy > r.y + r.h * (1 - e) && r.y + r.h < vh - 2) || (lm[0].y < r.y + r.h * e && r.y > 2) ||
+          (Math.min(lm[0].x, fx) < r.x + r.w * e && r.x > 2) || (Math.max(lm[0].x, fx) > r.x + r.w * (1 - e) && r.x + r.w < vw - 2)) continue;
+      const court = applyH(A.H, fx, fy);
+      if (!court.every(Number.isFinite)) continue;
+      if (court[0] < -1.2 || court[0] > CW + 1.2 || court[1] < -1.5 || court[1] > CL_LEN + 1.5) continue; // ngoài sân (khán giả, trọng tài)
+      const tr = [11, 12, 23, 24].map(i => lm[i]).filter(q => q.v > 0.3);
+      const c = tr.length ? [tr.reduce((a, q) => a + q.x, 0) / tr.length, tr.reduce((a, q) => a + q.y, 0) / tr.length] : [fx, (fy + lm[0].y) / 2];
+      out.push({ lm, foot: [fx, fy], court, c, ph, conf: ft.reduce((s, p) => s + p.v, 0) / ft.length });
+    }
+    return out;
+  }
+  // Tìm tất cả người trong sân (chậm hơn: nhiều ô). Dùng khi gán tên và khi tìm lại người bị mất.
+  function detectTiled() {
+    const all = [];
+    for (const r of tiles()) all.push(...detectCrop(r));
+    all.sort((a, b) => b.conf - a.conf);
+    const kept = [];
+    for (const p of all) if (!kept.some(k => cdist(k.court, p.court) < 0.7 || Math.hypot(k.c[0] - p.c[0], k.c[1] - p.c[1]) < 0.35 * Math.min(k.ph, p.ph))) kept.push(p);   // bỏ trùng giữa các ô
+    return kept;
+  }
+  // Theo dõi nhanh: chỉ cắt vùng nhỏ quanh vị trí cuối của VĐV rồi lấy người gần nhất
+  function trackSlot(s, t) {
+    const vw = video.videoWidth, vh = video.videoHeight;
+    const ph = Math.max(60, s.foot[1] - s.lm[0].y), side = Math.min(Math.max(ph * 3.4, 220), Math.min(vw, vh));
+    const cx = s.foot[0], cy = (s.foot[1] + s.lm[0].y) / 2;
+    const r = { x: Math.min(Math.max(0, cx - side / 2), vw - side), y: Math.min(Math.max(0, cy - side / 2), vh - side), w: side, h: side };
+    let best = null, bd = side * 0.6;
+    for (const p of detectCrop(r)) { const d = Math.hypot(p.foot[0] - s.foot[0], p.foot[1] - s.foot[1]); if (d < bd) { bd = d; best = p; } }
+    if (best && cdist(best.court, s.pos) > Math.min(3.5, 1 + 8 * Math.max(0.1, t - s.lastT))) best = null;   // nhảy quá xa: khả năng là người khác
+    return best;
+  }
+
+  /* ---------- Theo dõi ---------- */
+  const cdist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  function applyTrack(s, p, t, dt, track) {
+    const prev = s.pos, np = [prev[0] + (p.court[0] - prev[0]) * 0.55, prev[1] + (p.court[1] - prev[1]) * 0.55];
+    if (track && dt > 0.02) {
+      const inst = cdist(np, prev) / dt;
+      s.spd = s.spd * 0.6 + Math.min(inst, 9) * 0.4;
+      s.vmax = Math.max(s.vmax, s.spd);
+      // Chỉ cộng quãng đường khi rời điểm mốc vượt ngưỡng nhiễu (0,25–1,2 m, lớn hơn với người ở xa) để nhiễu khi đứng yên không bị cộng dồn
+      const ph = Math.max(40, p.foot[1] - p.lm[0].y);
+      const sigma = cdist(p.court, applyH(A.H, p.foot[0], p.foot[1] + 0.05 * ph));   // sai số vị trí (m) nếu bàn chân lệch 5% chiều cao người
+      const thr = Math.min(1.2, Math.max(0.25, 3 * sigma));
+      const step = cdist(np, s.anchor);
+      if (step > thr) { if (step <= 9 * dt + 1.5) s.dist += step; s.anchor = np.slice(); }
+    } else s.anchor = np.slice();
+    s.pos = np; s.lm = p.lm; s.foot = p.foot; s.lastT = t;
+  }
+  function updateTracks(t) {
+    const dt = A.lastT >= 0 ? t - A.lastT : 0, track = dt > 0 && dt <= 1.5;
+    const found = new Map();
+    A.slots.forEach((s, i) => { if (s.pos) { const p = trackSlot(s, t); if (p) found.set(i, p); } });
+    // Hai VĐV cùng trỏ vào một người: chỉ giữ VĐV đứng gần người đó hơn
+    const drop = new Set();
+    for (const [i, p] of found) for (const [j, q] of found) {
+      if (j > i && cdist(p.court, q.court) < 0.3) drop.add(cdist(A.slots[i].pos, p.court) <= cdist(A.slots[j].pos, q.court) ? j : i);
+    }
+    drop.forEach(i => found.delete(i));
+    found.forEach((p, i) => applyTrack(A.slots[i], p, t, dt, track));
+    // VĐV bị mất > 1,2 s: quét lại cả sân (tối đa mỗi 2,5 giây) và gán người gần vị trí cũ nhất
+    const lostIdx = A.slots.map((s, i) => i).filter(i => A.slots[i].pos && !found.has(i) && t - A.slots[i].lastT > 1.2);
+    if (lostIdx.length && performance.now() - A.lastSearchAt > 2500) {
+      A.lastSearchAt = performance.now();
+      const taken = A.slots.filter((s, i) => s.pos && !lostIdx.includes(i)).map(s => s.pos);
+      const people = detectTiled().filter(p => !taken.some(q => cdist(q, p.court) < 0.7));
+      const pairs = [];
+      lostIdx.forEach(i => { const s = A.slots[i], gate = Math.min(3.5, 1.2 + Math.min(t - s.lastT, 3)); people.forEach((p, pi) => { const d = cdist(p.court, s.pos); if (d <= gate) pairs.push([d, i, pi]); }); });
+      pairs.sort((a, b) => a[0] - b[0]);
+      const us = new Set(), up = new Set();
+      for (const [, i, pi] of pairs) { if (us.has(i) || up.has(pi)) continue; us.add(i); up.add(pi); applyTrack(A.slots[i], people[pi], t, dt, false); }
+    }
+    A.slots.forEach((s, i) => { if (s.pos && !found.has(i)) s.spd *= 0.8; });
+    A.lastT = t;
+  }
+
+  function detectStep() {
+    if (video.readyState < 2 || !A.H || !landmarker) return;
+    const t = video.currentTime;
+    if (t === A.lastT) return;
+    const w0 = performance.now();
+    try { updateTracks(t); }
+    catch (e) { console.error(e); status('Lỗi nhận diện: ' + (e.message || e), true); $('anTrack').checked = false; return; }
+    A.stepMs = A.stepMs ? A.stepMs * 0.8 + (performance.now() - w0) * 0.2 : performance.now() - w0;
+    if (++A.steps % 6 === 0) {
+      const fps = 1000 / A.stepMs;
+      status('Đang theo dõi: khoảng ' + fps.toFixed(1) + ' lần/giây.' + (fps < 4 && video.playbackRate > 0.5 ? ' Máy xử lý chậm — hạ tốc độ phát xuống 0,25× để lấy nhiều mẫu hơn và quãng đường chính xác hơn.' : ''));
+    }
+  }
+
+  async function assignAt(x, y) {
+    try {
+      await ensureModel();
+      if (!A.H) { status('Hãy hiệu chỉnh sân trước (bước 3).', true); return; }
+      status('Đang tìm người trong khung hình… (vài giây)'); await new Promise(r => setTimeout(r, 40));
+      const people = detectTiled();
+      if (!people.length) { status('Không nhận ra ai trong khung hình này. Thử "Tìm người: Kỹ", kiểm tra khung sân, hoặc tua tới đoạn thấy rõ người.', true); return; }
+      let best = null, bd = Infinity;
+      for (const p of people) {
+        const d = Math.hypot(p.c[0] - x, p.c[1] - y) / Math.max(60, p.ph);   // khoảng cách tới thân, tính theo chiều cao người
+        if (d < bd) { bd = d; best = p; }
+      }
+      if (!best || bd > 0.9) { status('Không có người nào ở chỗ bạn bấm. Hãy bấm vào thân người.', true); return; }
+      const dup = A.slots.findIndex((q, i) => i !== A.assignIdx && q.pos && cdist(q.pos, best.court) < 0.6);
+      if (dup >= 0) { status('Người này đã được gán cho "' + slotName(dup) + '". Hãy bấm vào người khác (hoặc chọn "' + slotName(dup) + '" để gán lại).', true); return; }
+      const s = A.slots[A.assignIdx];
+      s.pos = best.court.slice(); s.anchor = best.court.slice(); s.lm = best.lm; s.foot = best.foot; s.lastT = video.currentTime;
+      A.lastT = video.currentTime;
+      const next = A.slots.findIndex(q => !q.pos);
+      status('Đã gán "' + slotName(A.assignIdx) + '". ' + (next >= 0 ? 'Chọn tiếp: ' + slotName(next) + '.' : 'Đủ 4 người, bấm Phát để theo dõi.'));
+      A.assignIdx = next; renderSlots(); setPointer();
+    } catch (e) { console.error(e); status('Lỗi: ' + (e.message || e), true); }
+  }
+
+  /* ---------- Vẽ lớp phủ ---------- */
+  function rr(x, y, w, h, r) {
+    ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+  function txt(t, x, y, size, color, weight, align) {
+    ctx.font = `${weight || 600} ${size}px ${FONT}`; ctx.fillStyle = color; ctx.textAlign = align || 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillText(t, x, y);
+  }
+  const fmtTime = t => { const m = Math.floor(t / 60), s = t - m * 60; return String(m).padStart(2, '0') + ':' + (s < 10 ? '0' : '') + s.toFixed(1); };
+  const COURT_LINES = [
+    [[0, 0], [CW, 0]], [[CW, 0], [CW, CL_LEN]], [[CW, CL_LEN], [0, CL_LEN]], [[0, CL_LEN], [0, 0]],
+    [[0.46, 0], [0.46, CL_LEN]], [[CW - 0.46, 0], [CW - 0.46, CL_LEN]],
+    [[0, NET], [CW, NET]], [[0, NET - 1.98], [CW, NET - 1.98]], [[0, NET + 1.98], [CW, NET + 1.98]],
+    [[CW / 2, 0], [CW / 2, NET - 1.98]], [[CW / 2, NET + 1.98], [CW / 2, CL_LEN]]
+  ];
+
+  function drawCourt(s) {
+    ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 2 * s;
+    for (const [a, b] of COURT_LINES) {
+      const p = applyH(A.Hinv, a[0], a[1]), q = applyH(A.Hinv, b[0], b[1]);
+      ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function drawCalib(s) {
+    ctx.save();
+    ctx.strokeStyle = '#facc15'; ctx.fillStyle = '#facc15'; ctx.lineWidth = 3 * s;
+    ctx.beginPath(); A.pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke();
+    A.pts.forEach((p, i) => { ctx.beginPath(); ctx.arc(p[0], p[1], 9 * s, 0, 7); ctx.fill(); txt(String(i + 1), p[0] + 14 * s, p[1] - 12 * s, 26 * s, '#facc15', 800); });
+    ctx.restore();
+  }
+  function drawLabels(s, t) {
+    A.slots.forEach((sl, i) => {
+      if (!sl.lm || !sl.foot) return;
+      const lost = t - sl.lastT; if (lost > 2.5) return;
+      const nose = sl.lm[0], ph = Math.max(60, Math.max(sl.lm[27].y, sl.lm[28].y, sl.foot[1]) - nose.y);
+      ctx.save(); ctx.globalAlpha = lost < 0.8 ? 1 : 0.4;
+      const rx = Math.min(Math.max(ph * 0.3, 16 * s), 130 * s), ry = rx * 0.3;
+      ctx.lineWidth = 4 * s; ctx.strokeStyle = sl.color; ctx.fillStyle = sl.color + '33';
+      ctx.beginPath(); ctx.ellipse(sl.foot[0], sl.foot[1], rx, ry, 0, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.globalAlpha *= 0.5; ctx.beginPath(); ctx.ellipse(sl.foot[0], sl.foot[1], rx * 1.3, ry * 1.3, 0, 0, 7); ctx.stroke();
+      ctx.globalAlpha = lost < 0.8 ? 1 : 0.4;
+      const name = slotName(i), fs = 24 * s; ctx.font = `700 ${fs}px ${FONT}`;
+      const w = ctx.measureText(name).width + 22 * s, h = fs + 14 * s, cx = nose.x, cy = nose.y - ph * 0.16 - h;
+      ctx.fillStyle = 'rgba(8,20,30,.88)'; rr(cx - w / 2, cy, w, h, 8 * s); ctx.fill();
+      ctx.lineWidth = 2.5 * s; ctx.strokeStyle = sl.color; ctx.stroke();
+      ctx.fillStyle = sl.color; ctx.beginPath(); ctx.moveTo(cx - 7 * s, cy + h); ctx.lineTo(cx + 7 * s, cy + h); ctx.lineTo(cx, cy + h + 9 * s); ctx.fill();
+      txt(name, cx, cy + h - 10 * s, fs, '#fff', 700, 'center');
+      ctx.restore();
+    });
+  }
+  function drawTop(s, t) {
+    const x = 30 * s, y = 24 * s, w = 880 * s, h = 90 * s;
+    ctx.fillStyle = 'rgba(8,20,30,.86)'; rr(x, y, w, h, 14 * s); ctx.fill();
+    ctx.fillStyle = '#2dd4bf'; ctx.fillRect(x + 14 * s, y, w - 28 * s, 3 * s);
+    const spd = Math.max(0, ...A.slots.map(q => q.pos ? q.spd : 0));
+    const cols = [
+      ['PHA', $('anPhase').value, 26],
+      ['THỜI GIAN', fmtTime(t), 34],
+      ['CÚ ĐÁNH', String(A.shots), 34],
+      ['TỐC ĐỘ CHẠY (ƯỚC TÍNH)', spd > 0.05 ? spd.toFixed(1) + ' m/s' : '--', 30]
+    ];
+    const cw = [270, 190, 150, 250];
+    let cx = x + 26 * s;
+    cols.forEach(([lab, val, fs], i) => {
+      txt(lab, cx, y + 34 * s, 14 * s, '#9fb3c4', 600);
+      txt(val, cx, y + 74 * s, fs * s, '#fff', 800);
+      cx += cw[i] * s;
+    });
+  }
+  function drawStamina(s) {
+    const x = 30 * s, w = 410 * s, rowH = 40 * s, h = 58 * s + rowH * 4, y = cv.height - h - 30 * s;
+    ctx.fillStyle = 'rgba(8,20,30,.86)'; rr(x, y, w, h, 14 * s); ctx.fill();
+    txt('THỂ LỰC · QUÃNG ĐƯỜNG', x + 22 * s, y + 36 * s, 15 * s, '#9fb3c4', 700);
+    const max = Math.max(20, ...A.slots.map(q => q.dist));
+    A.slots.forEach((sl, i) => {
+      const ry = y + 62 * s + i * rowH, cy = ry + 14 * s, ok = !!sl.pos;
+      ctx.globalAlpha = ok ? 1 : 0.4;
+      ctx.fillStyle = sl.color; ctx.beginPath(); ctx.arc(x + 30 * s, cy, 7 * s, 0, 7); ctx.fill();
+      txt(slotName(i), x + 48 * s, cy + 8 * s, 22 * s, '#e8f1f8', 700);
+      ctx.fillStyle = 'rgba(255,255,255,.12)'; rr(x + 170 * s, cy - 6 * s, 150 * s, 12 * s, 6 * s); ctx.fill();
+      const bw = Math.max(0, Math.min(1, sl.dist / max)) * 150 * s;
+      if (bw > 1) { ctx.fillStyle = sl.color; rr(x + 170 * s, cy - 6 * s, Math.max(bw, 12 * s), 12 * s, 6 * s); ctx.fill(); }
+      txt(sl.dist.toFixed(1), x + 366 * s, cy + 8 * s, 22 * s, '#e8f1f8', 800, 'right');
+      txt('m', x + 374 * s, cy + 8 * s, 15 * s, '#9fb3c4', 600);
+      ctx.globalAlpha = 1;
+    });
+  }
+  function drawMini(s, t) {
+    const w = 310 * s, h = 170 * s, x = cv.width - w - 30 * s, y = cv.height - h - 30 * s;
+    ctx.fillStyle = 'rgba(8,20,30,.86)'; rr(x, y, w, h, 14 * s); ctx.fill();
+    txt('BẢN ĐỒ SÂN', x + 18 * s, y + 30 * s, 14 * s, '#9fb3c4', 700);
+    const mx = x + 14 * s, my = y + 42 * s, mw = w - 28 * s, mh = h - 56 * s;
+    const P = (a, b) => [mx + b / CL_LEN * mw, my + a / CW * mh];
+    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.5 * s;
+    for (const [a, b] of COURT_LINES) { const p = P(a[0], a[1]), q = P(b[0], b[1]); ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); }
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5 * s; { const p = P(0, NET), q = P(CW, NET); ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); }
+    A.slots.forEach(sl => {
+      if (!sl.pos || t - sl.lastT > 3) return;
+      const p = P(Math.min(Math.max(sl.pos[0], 0), CW), Math.min(Math.max(sl.pos[1], 0), CL_LEN));
+      ctx.fillStyle = sl.color; ctx.beginPath(); ctx.arc(p[0], p[1], 7 * s, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5 * s; ctx.stroke();
+    });
+  }
+  function draw() {
+    const W = cv.width; if (!W) return;
+    ctx.clearRect(0, 0, W, cv.height);
+    const s = S(), t = video.currentTime || 0;
+    if (A.H && $('anShowCourt').checked) drawCourt(s);
+    if (A.mode === 'calib') drawCalib(s);
+    drawLabels(s, t); drawTop(s, t); drawStamina(s); drawMini(s, t);
+    $('anTime').textContent = fmtTime(t) + ' / ' + fmtTime(video.duration || 0);
+    if (!$('anSeek').matches(':active') && video.duration) $('anSeek').value = Math.round(t / video.duration * 1000);
+  }
+
+  function loop() {
+    requestAnimationFrame(loop);
+    if (!A.hasVideo || !$('analysis').classList.contains('active')) return;
+    if (A.H && landmarker && $('anTrack').checked && !video.paused && !video.ended) {
+      const now = performance.now();
+      if (now - A.lastDetectAt >= 80) { detectStep(); A.lastDetectAt = performance.now(); }
+    }
+    draw();
+  }
+
+  /* ---------- Giao diện ---------- */
+  function setPointer() { cv.style.pointerEvents = (A.mode === 'calib' || A.assignIdx >= 0) ? 'auto' : 'none'; cv.style.cursor = 'crosshair'; }
+  function renderSlots() {
+    for (let i = 0; i < 4; i++) {
+      const b = $('anSlot' + i);
+      b.textContent = (A.slots[i].pos ? '✓ ' : '') + slotName(i);
+      b.classList.toggle('on', A.assignIdx === i);
+    }
+  }
+  function calibHint() {
+    const v = $('anView').value;
+    status(A.pts.length < 4
+      ? `Hiệu chỉnh: bấm góc ${A.pts.length + 1}/4 — góc ${CORNER_NAMES[A.pts.length]} của SÂN ĐÔI (đường biên ngoài), theo hình camera đang thấy${v === 'side' ? ' (camera nhìn ngang sân)' : ''}.`
+      : 'Đã hiệu chỉnh.');
+  }
+  function startCalib() {
+    if (!A.hasVideo) { status('Hãy chọn video trước (bước 2).', true); return; }
+    video.pause(); A.mode = 'calib'; A.pts = []; A.H = A.Hinv = null; A.assignIdx = -1;
+    renderSlots(); setPointer(); calibHint(); draw();
+  }
+  function finishCalib() {
+    try {
+      applyCalib(A.pts.slice(), $('anView').value);
+      try { localStorage.setItem(CALIB_KEY, JSON.stringify({ pts: A.pts, view: A.view, vw: video.videoWidth, vh: video.videoHeight })); } catch (e) {}
+      A.mode = 'idle'; setPointer();
+      status('Đã hiệu chỉnh sân. Kiểm tra khung trắng khớp vạch sân; nếu lệch, bấm "Hiệu chỉnh lại". Sau đó chọn tên ở bước 4.');
+    } catch (e) { A.pts = []; A.mode = 'idle'; setPointer(); status(e.message, true); }
+    draw();
+  }
+  function savedCalib() {
+    try { const j = JSON.parse(localStorage.getItem(CALIB_KEY) || 'null'); return j && j.vw === video.videoWidth && j.vh === video.videoHeight ? j : null; } catch (e) { return null; }
+  }
+  function resetStats() {
+    A.shots = 0;
+    A.slots.forEach(s => { s.dist = 0; s.vmax = 0; s.spd = 0; if (s.pos) s.anchor = s.pos.slice(); });
+    draw();
+  }
+  function fillMatches() {
+    const st = CL.state(), sel = $('anMatch'), keep = sel.value, teams = new Map(st.teams.map(t => [t.id, t]));
+    const nm = id => (st.players.find(p => p.id === id) || {}).name || '?';
+    const pair = t => [nm(t.maleId), nm(t.femaleId || t.secondMaleId)];
+    sel.innerHTML = '<option value="">— Nhập tên tay —</option>' + st.matches.map((m, i) => {
+      const a = teams.get(m.aId), b = teams.get(m.bId); if (!a || !b) return '';
+      const [a1, a2] = pair(a), [b1, b2] = pair(b);
+      return `<option value="${esc(m.id)}" data-n="${esc([a1, a2, b1, b2].join('|'))}">Trận ${String(i + 1).padStart(2, '0')}: ${esc(a1)} - ${esc(a2)} vs ${esc(b1)} - ${esc(b2)}</option>`;
+    }).join('');
+    if ([...sel.options].some(o => o.value === keep)) sel.value = keep;
+  }
+
+  $('anMatch').onchange = e => {
+    const o = e.target.selectedOptions[0];
+    if (o && o.dataset.n) o.dataset.n.split('|').forEach((n, i) => { $('anName' + i).value = n; });
+    renderSlots();
+  };
+  for (let i = 0; i < 4; i++) {
+    $('anName' + i).oninput = renderSlots;
+    $('anSlot' + i).onclick = async () => {
+      if (!A.hasVideo) { status('Hãy chọn video trước (bước 2).', true); return; }
+      if (!A.H) { status('Hãy hiệu chỉnh sân trước (bước 3).', true); return; }
+      if (A.mode === 'calib') return;
+      video.pause();
+      A.assignIdx = A.assignIdx === i ? -1 : i; renderSlots(); setPointer();
+      if (A.assignIdx >= 0) {
+        status('Bấm vào người "' + slotName(i) + '" trong video (tua tới đoạn thấy rõ cả 4 người).');
+        try { await ensureModel(); if (A.assignIdx === i) status('Bấm vào người "' + slotName(i) + '" trong video.'); }
+        catch (e) { A.assignIdx = -1; renderSlots(); setPointer(); status('Không tải được mô hình (cần Internet): ' + (e.message || e), true); }
+      }
+    };
+  }
+  $('anFile').onchange = e => {
+    const f = e.target.files && e.target.files[0]; if (!f) return;
+    if (A.url) URL.revokeObjectURL(A.url);
+    A.url = URL.createObjectURL(f); video.src = A.url; video.load();
+    A.hasVideo = false; A.mode = 'idle'; A.H = A.Hinv = null; A.pts = []; A.assignIdx = -1; A.lastT = -1;
+    A.steps = 0; A.stepMs = 0; A.slots.forEach(s => { s.pos = s.anchor = s.lm = s.foot = null; s.lastT = -Infinity; s.dist = s.vmax = s.spd = 0; });
+    A.shots = 0; renderSlots(); setPointer();
+    status('Đang mở video…');
+  };
+  video.addEventListener('loadedmetadata', () => {
+    cv.width = video.videoWidth; cv.height = video.videoHeight;
+    $('anStage').style.aspectRatio = video.videoWidth + ' / ' + video.videoHeight;
+    $('anEmpty').style.display = 'none'; A.hasVideo = true;
+    $('anReuse').disabled = !savedCalib();
+    status('Đã mở video (' + video.videoWidth + '×' + video.videoHeight + '). Bước 3: hiệu chỉnh sân.');
+    draw();
+  });
+  video.addEventListener('error', () => status('Không mở được video này. Thử file MP4 (H.264).', true));
+  video.addEventListener('play', () => { $('anPlay').textContent = '⏸ Dừng'; });
+  video.addEventListener('pause', () => { $('anPlay').textContent = '▶ Phát'; draw(); });
+  video.addEventListener('seeked', () => {
+    if (A.lastT >= 0 && Math.abs(video.currentTime - A.lastT) > 1) A.slots.forEach(s => { if (s.pos) s.lastT = video.currentTime - 3; });
+    A.lastT = -1; draw();
+    clearTimeout(A.seekTimer);
+    if (A.H && landmarker && $('anTrack').checked && A.slots.some(q => q.pos)) A.seekTimer = setTimeout(() => { if (video.paused) { detectStep(); draw(); } }, 300);
+  });
+  $('anPlay').onclick = () => { if (!A.hasVideo) return; if (A.mode === 'calib') return; video.paused ? video.play() : video.pause(); };
+  $('anSeek').oninput = e => { if (video.duration) video.currentTime = e.target.value / 1000 * video.duration; };
+  $('anSpeed').onchange = e => { video.playbackRate = Number(e.target.value) || 1; };
+  $('anCalib').onclick = startCalib;
+  $('anReuse').onclick = () => {
+    const j = savedCalib(); if (!j) return;
+    try { $('anView').value = j.view; applyCalib(j.pts, j.view); A.mode = 'idle'; setPointer(); status('Đã dùng lại hiệu chỉnh trước. Kiểm tra khung trắng khớp vạch sân.'); draw(); }
+    catch (e) { status(e.message, true); }
+  };
+  $('anReset').onclick = resetStats;
+  $('anShotPlus').onclick = () => { A.shots++; draw(); };
+  $('anShotMinus').onclick = () => { A.shots = Math.max(0, A.shots - 1); draw(); };
+  document.addEventListener('keydown', e => {
+    if (!$('analysis').classList.contains('active') || /^(INPUT|SELECT|TEXTAREA)$/.test((e.target.tagName || '')) || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 's' || e.key === 'S') { A.shots++; draw(); }
+  });
+  $('anCsv').onclick = () => {
+    const q = v => '"' + String(v).replace(/"/g, '""') + '"';
+    const rows = [['VĐV', 'Quãng đường (m)', 'Tốc độ chạy cao nhất (m/s)'],
+      ...A.slots.map((s, i) => [slotName(i), s.dist.toFixed(1), s.vmax.toFixed(1)]),
+      ['Cú đánh (ghi tay)', A.shots, ''], ['Thời gian video (s)', (video.currentTime || 0).toFixed(1), '']];
+    const blob = new Blob(['﻿' + rows.map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = 'phan-tich-tran.csv'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+  };
+  $('anView').onchange = () => { if (A.mode === 'calib') calibHint(); };
+  cv.addEventListener('pointerdown', e => {
+    const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * cv.width / r.width, y = (e.clientY - r.top) * cv.height / r.height;
+    if (A.mode === 'calib') {
+      A.pts.push([x, y]);
+      if (A.pts.length === 4) finishCalib(); else { calibHint(); draw(); }
+    } else if (A.assignIdx >= 0) assignAt(x, y);
+  });
+  document.querySelector('.nav button[data-tab="analysis"]').addEventListener('click', fillMatches);
+  $('anMatch').addEventListener('focus', fillMatches);
+  fillMatches(); renderSlots(); setPointer(); loop();
+})();
+</script>
+<!--AN_SCRIPT_END-->
 </body>
 </html>

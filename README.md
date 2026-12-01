@@ -26,4 +26,11 @@ Bật Pages một lần: **Settings → Pages → Build and deployment → Sourc
 - Cài thành ứng dụng, không cần cửa hàng ứng dụng: mở link web trên điện thoại, trang tự hiện thanh **Cài ứng dụng** (Android/Chrome bấm nút; iPhone/Safari: Chia sẻ → **Thêm vào Màn hình chính**). Cũng cài được từ menu ⋮ của Chrome → **Cài đặt ứng dụng**. Trên máy tính Chrome/Edge: biểu tượng cài đặt ở thanh địa chỉ.
 - Nhập liệu trên điện thoại: mở `https://chienzbi.github.io/web-cau-long/?edit` một lần, máy sẽ nhớ chế độ chỉnh sửa (dùng `?view` hoặc nút **Xem như khách** để quay lại chế độ xem). Lần đầu máy tự lấy dữ liệu đang đăng trên web; nút **Lấy từ web** lấy lại bất cứ lúc nào. Dữ liệu chỉnh sửa lưu trong trình duyệt của máy đó.
 
+## Phân tích video trận (tab 6)
+
+- Chọn trận (lấy tên 4 VĐV) → chọn video MP4 → bấm 4 góc sân đôi → chọn từng tên rồi bấm vào người đó trong video → Phát.
+- Nhận diện người bằng MediaPipe Pose chạy ngay trong trình duyệt. Video không tải lên đâu; lần đầu cần Internet để tải thư viện (jsDelivr) và mô hình khoảng 6 MB (Google Storage).
+- Vẽ lên video: tên, vòng dưới chân, thời gian, quãng đường chạy của từng người, bản đồ sân. Số cú đánh và pha do người dùng bấm tay.
+- Giới hạn: vị trí và quãng đường chỉ là ước tính từ video; người ở xa nhỏ nên dễ bị bỏ sót; tốc độ cầu không được đo.
+
 Chạy kiểm tra trên máy: `node scripts/check.js`
