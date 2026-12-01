@@ -28,7 +28,7 @@ Bật Pages một lần: **Settings → Pages → Build and deployment → Sourc
 
 ## Phân tích video trận (tab 6)
 
-- Chọn trận (lấy tên 4 VĐV) → chọn video MP4 → bấm 4 góc sân đôi → chọn từng tên rồi bấm vào người đó trong video → Phát.
+- Chọn trận (lấy tên 4 VĐV) → chọn video MP4 → bấm 4 góc sân đôi → bấm vào từng người trong video theo thứ tự tên → Phát. Người ở xa mà mô hình không thấy: bấm giữa thân rồi bấm thêm vào chân; trang theo dõi họ bằng hình ảnh (kém chính xác hơn).
 - Nhận diện người bằng MediaPipe Pose chạy ngay trong trình duyệt. Video không tải lên đâu; lần đầu cần Internet để tải thư viện (jsDelivr) và mô hình khoảng 6 MB (Google Storage).
 - Vẽ lên video: tên, vòng dưới chân, thời gian, quãng đường chạy của từng người, bản đồ sân. Số cú đánh và pha do người dùng bấm tay.
 - Giới hạn: vị trí và quãng đường chỉ là ước tính từ video; người ở xa nhỏ nên dễ bị bỏ sót; tốc độ cầu không được đo.

@@ -336,6 +336,7 @@ tbody tr.top{background:#edfbf7}
         <div class="info-strip">🔒 Dữ liệu chỉ lưu trong trình duyệt bằng localStorage, không cần Internet hoặc tài khoản. Hãy nhấn “Sao lưu” thường xuyên để tránh mất dữ liệu khi xóa lịch sử duyệt web hoặc chuyển máy. File này không tự đồng bộ giữa các thiết bị.</div>
       </section>
     
+    
     <!--AN_SECTION_START-->
       <section id="analysis" class="view" aria-label="Phân tích video trận đấu">
         <div class="section-heading"><div><h2>Phân tích video trận</h2><p>Mở video trận, đánh dấu 4 góc sân và gán tên 4 VĐV. Trang vẽ tên, vòng dưới chân, quãng đường chạy và bản đồ sân lên video. Video được xử lý ngay trên máy bạn, không tải lên đâu cả (lần đầu cần Internet để tải mô hình nhận diện khoảng 6 MB).</p></div></div>
@@ -348,7 +349,7 @@ tbody tr.top{background:#edfbf7}
             <p class="sub" style="margin:6px 0 0">Thứ tự 4 góc theo hình camera thấy: gần-trái → gần-phải → xa-phải → xa-trái.</p></div></div>
           <div class="an-step"><b>4</b><div><label>Gán tên: chọn một tên rồi bấm vào người đó trong video</label>
             <div class="an-row"><button class="btn sm an-slot" id="anSlot0" type="button" style="--c:#2dd4bf"></button><button class="btn sm an-slot" id="anSlot1" type="button" style="--c:#3b82f6"></button><button class="btn sm an-slot" id="anSlot2" type="button" style="--c:#f59e0b"></button><button class="btn sm an-slot" id="anSlot3" type="button" style="--c:#ec4899"></button></div>
-            <div class="an-row" style="margin-top:8px"><select id="anQuality" class="input an-auto"><option value="normal">Tìm người: Thường</option><option value="high">Tìm người: Kỹ (nhiều ô hơn, chậm hơn)</option></select><label class="an-check"><input type="checkbox" id="anTrack" checked /> Nhận diện khi phát</label></div></div></div>
+            <div class="an-row" style="margin-top:8px"><label class="an-check"><input type="checkbox" id="anTrack" checked /> Nhận diện khi phát</label></div></div></div>
         </div>
         <div class="an-stage" id="anStage"><video id="anVideo" playsinline preload="auto"></video><canvas id="anCanvas"></canvas><div class="an-empty" id="anEmpty">Chọn file video ở bước 2</div></div>
         <div class="an-bar"><button class="btn sm primary" id="anPlay" type="button">▶ Phát</button><input id="anSeek" type="range" min="0" max="1000" value="0" aria-label="Tua video" /><span id="anTime" class="an-time">00:00.0 / 00:00.0</span></div>
@@ -944,6 +945,8 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
 </script>
 
 
+
+
 <!--AN_STYLE_START-->
 <style>
 .an-steps{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
@@ -996,8 +999,8 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
   let landmarker = null, loading = null;
   const A = {
     mode: 'idle', pts: [], H: null, Hinv: null, view: 'end', assignIdx: -1,
-    shots: 0, lastT: -1, lastDetectAt: 0, lastSearchAt: 0, steps: 0, stepMs: 0, seekTimer: 0, hasVideo: false, delegate: '', url: '',
-    slots: [0, 1, 2, 3].map(i => ({ color: COLORS[i], pos: null, anchor: null, lm: null, foot: null, lastT: -Infinity, dist: 0, vmax: 0, spd: 0 }))
+    shots: 0, lastT: -1, lastDetectAt: 0, lastSearchAt: 0, steps: 0, stepMs: 0, seekTimer: 0, pending: null, hasVideo: false, delegate: '', url: '',
+    slots: [0, 1, 2, 3].map(i => ({ color: COLORS[i], pos: null, anchor: null, lm: null, foot: null, lastT: -Infinity, dist: 0, vmax: 0, spd: 0, c: null, tpl: null, manual: false }))
   };
 
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1070,9 +1073,10 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
     return { x: X0, y: Y0, w: Math.max(64, X1 - X0), h: Math.max(64, Y1 - Y0) };
   }
   // Chia vùng sân thành các ô chồng lấn: người ở xa nhỏ nên phải phóng to từng ô mới nhận ra được
-  function tiles() {
-    const vw = video.videoWidth, vh = video.videoHeight, R = courtRegion(), high = $('anQuality').value === 'high';
-    const tw = Math.min(R.w, Math.max(320, vw * (high ? 0.333 : 0.5))), th = Math.min(R.h, Math.max(260, vh * (high ? 0.47 : 0.58)));
+  const TILE_CFG = [[1, 1], [0.5, 0.58], [0.333, 0.47]];
+  function tiles(cfg) {
+    const vw = video.videoWidth, vh = video.videoHeight, R = courtRegion();
+    const tw = Math.min(R.w, Math.max(320, vw * TILE_CFG[cfg][0])), th = Math.min(R.h, Math.max(260, vh * TILE_CFG[cfg][1]));
     const out = [], sx = tw * 0.55, sy = th * 0.55;
     for (let y = R.y; ; y += sy) {
       const yy = Math.min(y, R.y + R.h - th);
@@ -1112,9 +1116,9 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
     return out;
   }
   // Tìm tất cả người trong sân (chậm hơn: nhiều ô). Dùng khi gán tên và khi tìm lại người bị mất.
-  function detectTiled() {
+  function detectTiled(full) {
     const all = [];
-    for (const r of tiles()) all.push(...detectCrop(r));
+    for (const cfg of full ? [0, 1, 2] : [1]) for (const r of tiles(cfg)) all.push(...detectCrop(r));
     all.sort((a, b) => b.conf - a.conf);
     const kept = [];
     for (const p of all) if (!kept.some(k => cdist(k.court, p.court) < 0.7 || Math.hypot(k.c[0] - p.c[0], k.c[1] - p.c[1]) < 0.35 * Math.min(k.ph, p.ph))) kept.push(p);   // bỏ trùng giữa các ô
@@ -1132,6 +1136,59 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
     return best;
   }
 
+  /* ---------- Theo dõi bằng hình ảnh (khi mô hình không thấy người) ---------- */
+  const tplCv = document.createElement('canvas'), tplCtx = tplCv.getContext('2d', { willReadFrequently: true });
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  // Chiều cao người (pixel) ước tính từ tỉ lệ mét/pixel theo phương ngang tại điểm đó (cho người ở đúng chỗ bàn chân)
+  function estPh(x, y) {
+    const vh = video.videoHeight, mpp = Math.max(1e-4, cdist(applyH(A.H, x, y), applyH(A.H, x + 1, y)));
+    return clamp(1.7 / mpp, 0.05 * vh, 0.6 * vh);
+  }
+  function synthPerson(c, ph) {
+    const foot = [c[0], c[1] + 0.65 * ph], lm = Array.from({ length: 33 }, () => ({ x: c[0], y: c[1], v: 0 }));
+    lm[0] = { x: c[0], y: c[1] - 0.28 * ph, v: 1 }; lm[27] = { x: foot[0], y: foot[1], v: 1 }; lm[28] = { x: foot[0], y: foot[1], v: 1 };
+    return { lm, foot, court: applyH(A.H, foot[0], foot[1]), c: c.slice(), ph, conf: 0 };
+  }
+  function grabGray(cx, cy, w, h, sc) {
+    const gw = Math.max(4, Math.round(w * sc)), gh = Math.max(4, Math.round(h * sc));
+    tplCv.width = gw; tplCv.height = gh;
+    tplCtx.drawImage(video, cx - w / 2, cy - h / 2, w, h, 0, 0, gw, gh);
+    const d = tplCtx.getImageData(0, 0, gw, gh).data, g = new Float32Array(gw * gh);
+    for (let i = 0; i < g.length; i++) g[i] = 0.299 * d[4 * i] + 0.587 * d[4 * i + 1] + 0.114 * d[4 * i + 2];
+    return { g, w: gw, h: gh };
+  }
+  function makeTpl(c, ph, k) {
+    const pw = 0.32 * ph, phh = 0.5 * ph, sc = Math.min(1, 36 / phh);
+    const gr = grabGray(clamp(c[0], pw / 2, video.videoWidth - pw / 2), clamp(c[1], phh / 2, video.videoHeight - phh / 2), pw, phh, sc);
+    return { ...gr, sc, pw, phh, ph, k: k || ph / estPh(c[0], c[1] + 0.65 * ph) };   // k: chiều cao thật / chiều cao ước tính theo hiệu chỉnh tại chỗ đó
+  }
+  const meanOf = (g, o, n) => { let m = 0; for (let i = 0; i < n; i++) m += g[o + i]; return m / n; };
+  // Tìm lại mẫu ảnh trong cửa sổ quanh vị trí cũ (so khớp SAD đã trừ độ sáng trung bình)
+  function trackTemplate(s) {
+    const T = s.tpl, R = Math.max(24, 0.7 * T.ph);
+    const win = grabGray(clamp(s.c[0], 0, video.videoWidth), clamp(s.c[1], 0, video.videoHeight), T.pw + 2 * R, T.phh + 2 * R, T.sc);
+    const ox = win.w - T.w, oy = win.h - T.h, n = T.w * T.h;
+    if (ox < 0 || oy < 0) return null;
+    const tm = meanOf(T.g, 0, n), tz = new Float32Array(n);
+    for (let i = 0; i < n; i++) tz[i] = T.g[i] - tm;
+    let best = Infinity, bx = 0, by = 0;
+    for (let dy = 0; dy <= oy; dy++) for (let dx = 0; dx <= ox; dx++) {
+      let m = 0;
+      for (let y = 0; y < T.h; y++) { const o = (dy + y) * win.w + dx; for (let x = 0; x < T.w; x++) m += win.g[o + x]; }
+      m /= n;
+      let sad = 0;
+      for (let y = 0; y < T.h && sad < best; y++) { const o = (dy + y) * win.w + dx, t0 = y * T.w; for (let x = 0; x < T.w; x++) sad += Math.abs(win.g[o + x] - m - tz[t0 + x]); }
+      if (sad < best) { best = sad; bx = dx; by = dy; }
+    }
+    if (best / n > 28) return null;                                              // không còn giống nữa: coi như mất
+    const nc = [s.c[0] + (bx - ox / 2) / T.sc, s.c[1] + (by - oy / 2) / T.sc];
+    const p = synthPerson(nc, clamp(T.k * estPh(nc[0], nc[1] + 0.65 * T.ph), 0.03 * video.videoHeight, 0.7 * video.videoHeight));
+    if (!p.court.every(Number.isFinite) || p.court[0] < -1.5 || p.court[0] > CW + 1.5 || p.court[1] < -2 || p.court[1] > CL_LEN + 2) return null;
+    const nt = makeTpl(nc, T.ph, T.k);                                                // cập nhật mẫu chậm để thích nghi mà ít trôi
+    if (nt.w === T.w && nt.h === T.h) for (let i = 0; i < n; i++) T.g[i] = 0.9 * T.g[i] + 0.1 * nt.g[i];
+    return p;
+  }
+
   /* ---------- Theo dõi ---------- */
   const cdist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   function applyTrack(s, p, t, dt, track) {
@@ -1142,17 +1199,22 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
       s.vmax = Math.max(s.vmax, s.spd);
       // Chỉ cộng quãng đường khi rời điểm mốc vượt ngưỡng nhiễu (0,25–1,2 m, lớn hơn với người ở xa) để nhiễu khi đứng yên không bị cộng dồn
       const ph = Math.max(40, p.foot[1] - p.lm[0].y);
-      const sigma = cdist(p.court, applyH(A.H, p.foot[0], p.foot[1] + 0.05 * ph));   // sai số vị trí (m) nếu bàn chân lệch 5% chiều cao người
-      const thr = Math.min(1.2, Math.max(0.25, 3 * sigma));
+      const sigma = cdist(p.court, applyH(A.H, p.foot[0], p.foot[1] + 0.04 * ph));   // sai số vị trí (m) nếu bàn chân lệch 4% chiều cao người
+      const thr = Math.min(1.0, Math.max(0.25, 3 * sigma));
       const step = cdist(np, s.anchor);
       if (step > thr) { if (step <= 9 * dt + 1.5) s.dist += step; s.anchor = np.slice(); }
     } else s.anchor = np.slice();
-    s.pos = np; s.lm = p.lm; s.foot = p.foot; s.lastT = t;
+    s.pos = np; s.lm = p.lm; s.foot = p.foot; s.c = p.c.slice(); s.lastT = t;
   }
   function updateTracks(t) {
     const dt = A.lastT >= 0 ? t - A.lastT : 0, track = dt > 0 && dt <= 1.5;
     const found = new Map();
-    A.slots.forEach((s, i) => { if (s.pos) { const p = trackSlot(s, t); if (p) found.set(i, p); } });
+    A.slots.forEach((s, i) => {
+      if (!s.pos) return;
+      let p = (landmarker && !s.manual) ? trackSlot(s, t) : null;                  // người được gán tay (mô hình không thấy): chỉ dùng theo dõi hình ảnh
+      if (p) { if (s.tpl) s.tpl = makeTpl(p.c, s.tpl.ph, s.tpl.k); } else if (s.tpl) p = trackTemplate(s);
+      if (p) found.set(i, p);
+    });
     // Hai VĐV cùng trỏ vào một người: chỉ giữ VĐV đứng gần người đó hơn
     const drop = new Set();
     for (const [i, p] of found) for (const [j, q] of found) {
@@ -1165,7 +1227,7 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
     if (lostIdx.length && performance.now() - A.lastSearchAt > 2500) {
       A.lastSearchAt = performance.now();
       const taken = A.slots.filter((s, i) => s.pos && !lostIdx.includes(i)).map(s => s.pos);
-      const people = detectTiled().filter(p => !taken.some(q => cdist(q, p.court) < 0.7));
+      const people = (landmarker ? detectTiled(false) : []).filter(p => !taken.some(q => cdist(q, p.court) < 0.7));
       const pairs = [];
       lostIdx.forEach(i => { const s = A.slots[i], gate = Math.min(3.5, 1.2 + Math.min(t - s.lastT, 3)); people.forEach((p, pi) => { const d = cdist(p.court, s.pos); if (d <= gate) pairs.push([d, i, pi]); }); });
       pairs.sort((a, b) => a[0] - b[0]);
@@ -1177,7 +1239,7 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
   }
 
   function detectStep() {
-    if (video.readyState < 2 || !A.H || !landmarker) return;
+    if (video.readyState < 2 || !A.H || (!landmarker && !A.slots.some(q => q.tpl))) return;
     const t = video.currentTime;
     if (t === A.lastT) return;
     const w0 = performance.now();
@@ -1190,16 +1252,23 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
     }
   }
 
-  // Người giả lập từ chỗ bấm (coi chỗ bấm là giữa thân người): ước lượng chiều cao người theo tỉ lệ pixel/mét tại vị trí đó
+  // Người giả lập từ chỗ bấm (coi chỗ bấm là giữa thân người)
   function manualPerson(x, y) {
-    const vh = video.videoHeight, c0 = applyH(A.H, x, y), c1 = applyH(A.H, x + 1, y), c2 = applyH(A.H, x, y + 1);
-    const mpp = Math.max(1e-4, Math.max(cdist(c0, c1), cdist(c0, c2)));        // mét trên 1 pixel tại đây
-    const ph = Math.min(0.6 * vh, Math.max(0.06 * vh, 1.7 / mpp));              // chiều cao người ~1,7 m tính ra pixel
-    const foot = [x, y + 0.5 * ph], head = { x, y: y - 0.45 * ph, v: 1 };
-    const lm = Array.from({ length: 33 }, () => ({ x, y, v: 0 }));
-    lm[0] = head; lm[27] = { x: foot[0], y: foot[1], v: 1 }; lm[28] = { x: foot[0], y: foot[1], v: 1 };
-    const court = applyH(A.H, foot[0], foot[1]);
-    return { lm, foot, court, c: [x, y], ph, conf: 0, manual: true };
+    const ph = estPh(x, y);   // chiều cao người theo tỉ lệ tại vị trí bấm
+    const p = synthPerson([x, y], ph); p.manual = true; return p;
+  }
+  // Hoàn tất việc gán người "best" cho tên đang chọn
+  function completeAssign(best, manual, modelOk, modelErr) {
+    // Trùng người: so theo pixel khi một trong hai được gán tay (vị trí sân của người ở xa không đủ chính xác để so mét)
+    const dup = A.slots.findIndex((q, i) => i !== A.assignIdx && q.pos && ((manual || q.manual) ? Math.hypot(q.c[0] - best.c[0], q.c[1] - best.c[1]) < 25 : cdist(q.pos, best.court) < 0.6));
+    if (dup >= 0) { status('Người này đã được gán cho "' + slotName(dup) + '". Hãy bấm vào người khác (hoặc chọn "' + slotName(dup) + '" để gán lại).', true); return; }
+    const s = A.slots[A.assignIdx];
+    s.pos = best.court.slice(); s.anchor = best.court.slice(); s.lm = best.lm; s.foot = best.foot; s.c = best.c.slice(); s.manual = manual; s.lastT = video.currentTime;
+    try { s.tpl = makeTpl(best.c, Math.max(0.03 * video.videoHeight, best.ph)); } catch (e) { s.tpl = null; }
+    A.lastT = video.currentTime;
+    const next = A.slots.findIndex(q => !q.pos);
+    status((!modelOk ? 'Không tải được mô hình nhận diện (cần Internet: ' + modelErr + ') nên sẽ theo dõi bằng hình ảnh quanh chỗ bạn bấm (kém chính xác hơn). ' : manual ? 'Sẽ theo dõi bằng hình ảnh quanh người này (kém chính xác hơn nhận diện tự động). ' : '') + 'Đã gán "' + slotName(A.assignIdx) + '". ' + (next >= 0 ? 'Chọn tiếp: ' + slotName(next) + '.' : 'Đủ 4 người, bấm Phát để theo dõi.'));
+    A.assignIdx = next; A.pending = null; renderSlots(); setPointer(); draw();
   }
   async function assignAt(x, y) {
     try {
@@ -1207,22 +1276,20 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
       let modelOk = true, modelErr = '';
       try { await ensureModel(); } catch (e) { modelOk = false; modelErr = e.message || String(e); }
       let people = [];
-      if (modelOk) { status('Đang tìm người trong khung hình… (vài giây)'); await new Promise(r => setTimeout(r, 40)); people = detectTiled(); }
+      if (modelOk) { status('Đang tìm người trong khung hình… (vài giây)'); await new Promise(r => setTimeout(r, 40)); people = detectTiled(true); }
       let best = null, bd = Infinity;
       for (const p of people) {
-        const d = Math.hypot(p.c[0] - x, p.c[1] - y) / Math.max(60, p.ph);   // khoảng cách tới thân, tính theo chiều cao người
-        if (d < bd) { bd = d; best = p; }
+        // Chỉ nhận người mà chỗ bấm nằm sát một khớp xương của họ (không lấy người ở gần khi bạn bấm vào người đứng sau họ)
+        const pts = [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28].map(i => p.lm[i]).filter(q => q.v > 0.3);
+        if (!pts.length) continue;
+        const d = Math.min(...pts.map(q => Math.hypot(q.x - x, q.y - y))) / Math.max(40, p.ph);
+        if (d < 0.16 && d < bd) { bd = d; best = p; }
       }
-      let manual = false;
-      if (!best || bd > 0.9) { best = manualPerson(x, y); manual = true; }
-      const dup = A.slots.findIndex((q, i) => i !== A.assignIdx && q.pos && cdist(q.pos, best.court) < 0.6);
-      if (dup >= 0) { status('Người này đã được gán cho "' + slotName(dup) + '". Hãy bấm vào người khác (hoặc chọn "' + slotName(dup) + '" để gán lại).', true); return; }
-      const s = A.slots[A.assignIdx];
-      s.pos = best.court.slice(); s.anchor = best.court.slice(); s.lm = best.lm; s.foot = best.foot; s.lastT = video.currentTime;
-      A.lastT = video.currentTime;
-      const next = A.slots.findIndex(q => !q.pos);
-      status((!modelOk ? 'Không tải được mô hình nhận diện (cần Internet: ' + modelErr + ') nên chỉ đặt vị trí theo chỗ bạn bấm, chưa theo dõi tự động được. ' : manual ? 'Mô hình không nhận ra người ở chỗ này nên đặt theo chỗ bạn bấm (có thể lệch một chút). ' : '') + 'Đã gán "' + slotName(A.assignIdx) + '". ' + (next >= 0 ? 'Chọn tiếp: ' + slotName(next) + '.' : 'Đủ 4 người, bấm Phát để theo dõi.'));
-      A.assignIdx = next; renderSlots(); setPointer();
+      if (best) { completeAssign(best, false, modelOk, modelErr); return; }
+      // Mô hình không thấy người ở đây (thường là người ở xa, nhỏ): hỏi thêm vị trí chân để biết chiều cao
+      A.pending = { idx: A.assignIdx, c: [x, y], modelOk, modelErr };
+      status('Mô hình không thấy người này (thường là người ở xa, nhỏ). Bấm thêm MỘT lần vào CHÂN của người đó để trang biết chiều cao.');
+      draw();
     } catch (e) { console.error(e); status('Lỗi: ' + (e.message || e), true); }
   }
 
@@ -1337,6 +1404,11 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
     if (A.H && $('anShowCourt').checked) drawCourt(s);
     if (A.mode === 'calib') drawCalib(s);
     drawLabels(s, t); drawTop(s, t); drawStamina(s); drawMini(s, t);
+    if (A.pending) {
+      const [px, py] = A.pending.c; ctx.save(); ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3 * s;
+      ctx.beginPath(); ctx.arc(px, py, 12 * s, 0, 7); ctx.moveTo(px - 20 * s, py); ctx.lineTo(px + 20 * s, py); ctx.moveTo(px, py - 20 * s); ctx.lineTo(px, py + 20 * s); ctx.stroke();
+      txt('Bấm vào CHÂN người này', px, py - 28 * s, 22 * s, '#facc15', 800, 'center'); ctx.restore();
+    }
     $('anTime').textContent = fmtTime(t) + ' / ' + fmtTime(video.duration || 0);
     if (!$('anSeek').matches(':active') && video.duration) $('anSeek').value = Math.round(t / video.duration * 1000);
   }
@@ -1344,7 +1416,7 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
   function loop() {
     requestAnimationFrame(loop);
     if (!A.hasVideo || !$('analysis').classList.contains('active')) return;
-    if (A.H && landmarker && $('anTrack').checked && !video.paused && !video.ended) {
+    if (A.H && (landmarker || A.slots.some(q => q.tpl)) && $('anTrack').checked && !video.paused && !video.ended) {
       const now = performance.now();
       if (now - A.lastDetectAt >= 80) { detectStep(); A.lastDetectAt = performance.now(); }
     }
@@ -1368,12 +1440,13 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
   }
   function startCalib() {
     if (!A.hasVideo) { status('Hãy chọn video trước (bước 2).', true); return; }
-    video.pause(); A.mode = 'calib'; A.pts = []; A.H = A.Hinv = null; A.assignIdx = -1;
+    video.pause(); A.mode = 'calib'; A.pts = []; A.H = A.Hinv = null; A.assignIdx = -1; A.pending = null;
     renderSlots(); setPointer(); calibHint(); draw();
   }
   function finishCalib() {
     try {
       applyCalib(A.pts.slice(), $('anView').value);
+      A.slots.forEach(q => { if (q.foot) { q.pos = applyH(A.H, q.foot[0], q.foot[1]); q.anchor = q.pos.slice(); q.dist = 0; q.vmax = 0; } });   // hiệu chỉnh lại: tính lại vị trí trên sân
       try { localStorage.setItem(CALIB_KEY, JSON.stringify({ pts: A.pts, view: A.view, vw: video.videoWidth, vh: video.videoHeight })); } catch (e) {}
       A.mode = 'idle'; setPointer();
       A.assignIdx = A.slots.findIndex(q => !q.pos); renderSlots(); setPointer();
@@ -1413,7 +1486,7 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
       if (!A.H) { status('Hãy hiệu chỉnh sân trước (bước 3).', true); return; }
       if (A.mode === 'calib') return;
       video.pause();
-      A.assignIdx = i; renderSlots(); setPointer();
+      A.assignIdx = i; A.pending = null; renderSlots(); setPointer();
       if (A.assignIdx >= 0) {
         status('Bấm vào người "' + slotName(i) + '" trong video (tua tới đoạn thấy rõ cả 4 người).');
         try { await ensureModel(); if (A.assignIdx === i) status('Bấm vào người "' + slotName(i) + '" trong video.'); }
@@ -1426,7 +1499,7 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
     if (A.url) URL.revokeObjectURL(A.url);
     A.url = URL.createObjectURL(f); video.src = A.url; video.load();
     A.hasVideo = false; A.mode = 'idle'; A.H = A.Hinv = null; A.pts = []; A.assignIdx = -1; A.lastT = -1;
-    A.steps = 0; A.stepMs = 0; A.slots.forEach(s => { s.pos = s.anchor = s.lm = s.foot = null; s.lastT = -Infinity; s.dist = s.vmax = s.spd = 0; });
+    A.steps = 0; A.stepMs = 0; A.pending = null; A.slots.forEach(s => { s.pos = s.anchor = s.lm = s.foot = s.c = s.tpl = null; s.manual = false; s.lastT = -Infinity; s.dist = s.vmax = s.spd = 0; });
     A.shots = 0; renderSlots(); setPointer();
     status('Đang mở video…');
   };
@@ -1478,6 +1551,12 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
     if (A.mode === 'calib') {
       A.pts.push([x, y]);
       if (A.pts.length === 4) finishCalib(); else { calibHint(); draw(); }
+    } else if (A.pending) {
+      const pd = A.pending, ph = (y - pd.c[1]) / 0.65;
+      if (y - pd.c[1] < 8) { status('Hãy bấm vào CHÂN người đó (thấp hơn chỗ vừa bấm). Muốn bỏ thì chọn lại một tên ở bước 4.', true); return; }
+      A.assignIdx = pd.idx;
+      const p = synthPerson(pd.c, Math.min(0.7 * video.videoHeight, Math.max(0.03 * video.videoHeight, ph)));
+      completeAssign(p, true, pd.modelOk, pd.modelErr);
     } else if (A.H) {
       if (A.assignIdx < 0) {
         const next = A.slots.findIndex(q => !q.pos);
