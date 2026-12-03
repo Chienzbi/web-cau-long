@@ -316,9 +316,18 @@
       "aId": "id_mwj6hs9j_ntufsq9u",
       "bId": "id_mwj6hs9j_zuxu9r2d",
       "round": 2,
-      "sets": null,
-      "scoreA": null,
-      "scoreB": null
+      "sets": [
+        [
+          9,
+          21
+        ],
+        [
+          21,
+          19
+        ]
+      ],
+      "scoreA": 30,
+      "scoreB": 40
     },
     {
       "id": "id_mwmx4ob5_5akgm349",
@@ -361,9 +370,18 @@
       "aId": "id_mwj6hs9j_ntufsq9u",
       "bId": "id_mwj6hs9j_6gzwx11o",
       "round": 3,
-      "sets": null,
-      "scoreA": null,
-      "scoreB": null
+      "sets": [
+        [
+          22,
+          20
+        ],
+        [
+          21,
+          17
+        ]
+      ],
+      "scoreA": 43,
+      "scoreB": 37
     },
     {
       "id": "id_mwmx4ob5_1z9r22g7",
@@ -388,9 +406,18 @@
       "aId": "id_mwj6hs9j_hemgfo7t",
       "bId": "id_mwj6hs9j_59erfxos",
       "round": 4,
-      "sets": null,
-      "scoreA": null,
-      "scoreB": null
+      "sets": [
+        [
+          11,
+          21
+        ],
+        [
+          12,
+          21
+        ]
+      ],
+      "scoreA": 23,
+      "scoreB": 42
     },
     {
       "id": "id_mwmx4ob5_n0gmmwfa",
@@ -478,9 +505,18 @@
       "aId": "id_mwj6hs9j_6gzwx11o",
       "bId": "id_mwj6hs9j_59erfxos",
       "round": 6,
-      "sets": null,
-      "scoreA": null,
-      "scoreB": null
+      "sets": [
+        [
+          21,
+          15
+        ],
+        [
+          21,
+          17
+        ]
+      ],
+      "scoreA": 42,
+      "scoreB": 32
     },
     {
       "id": "id_mwmx4ob5_spt2ibvx",
@@ -523,9 +559,18 @@
       "aId": "id_mwj6hs9j_hemgfo7t",
       "bId": "id_mwj6hs9j_8ct0r7hu",
       "round": 7,
-      "sets": null,
-      "scoreA": null,
-      "scoreB": null
+      "sets": [
+        [
+          21,
+          17
+        ],
+        [
+          18,
+          21
+        ]
+      ],
+      "scoreA": 39,
+      "scoreB": 38
     },
     {
       "id": "id_mwmx4ob5_mbmxdv4k",
