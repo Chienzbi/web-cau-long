@@ -32,6 +32,7 @@ Bật Pages một lần: **Settings → Pages → Build and deployment → Sourc
 - Nhận diện người bằng MediaPipe Pose chạy ngay trong trình duyệt. Video không tải lên đâu; lần đầu cần Internet để tải thư viện (jsDelivr) và mô hình khoảng 6 MB (Google Storage).
 - Vẽ lên video: tên, vòng dưới chân, thời gian, quãng đường chạy của từng người, bản đồ sân. Số cú đánh và pha do người dùng bấm tay.
 - Lớp phủ kiểu phân tích trận: 3 ô trên cùng (thời gian pha, số cú đánh, tốc độ cầu), bảng VĐV (quãng đường MOVE và thể lực STA), bản đồ chiến thuật, nhãn tên kèm pin thể lực. Thời gian pha và số cú đánh bấm tay (R: bắt đầu/kết thúc pha, S: thêm cú đánh). Tốc độ cầu chưa đo nên hiện "--". STA là điểm ước tính theo công thức cố định (trong pha trừ 0,25 điểm/mét và 1,5 điểm/giây khi chạy trên 3 m/s; giữa pha hồi 1 điểm/giây), không phải số đo sinh lý.
+- Theo dõi an toàn: một VĐV chỉ được coi là "đang theo dõi" khi mô hình thấy đúng người đó hoặc mẫu ảnh khớp mạnh (NCC ≥ 0,65) và màu áo còn giống. Không xác nhận được thì nhãn mờ dần (có dấu ?), sau 2,5 giây thì ẩn và bảng ghi "MẤT DẤU"; vị trí và quãng đường không bị cập nhật. Khi đó chọn lại tên ở bước 4 rồi bấm vào người để gán lại.
 - Kiểm thử logic: `node scripts/analysis-logic.test.js` (chạy trong CI).
 - Giới hạn: vị trí và quãng đường chỉ là ước tính từ video; người ở xa nhỏ nên dễ bị bỏ sót; tốc độ cầu không được đo.
 

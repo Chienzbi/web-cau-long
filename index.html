@@ -1052,6 +1052,81 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
     return '"' + s.replace(/"/g, '""') + '"';
   }
   function buildCsv(rows) { return '﻿' + rows.map(r => r.map(csvCell).join(',')).join('\r\n'); }
+  // ---- Nhận dạng lại VĐV: màu áo, khớp mẫu ảnh, ghép đồng thời, trạng thái theo dõi ----
+  // Biểu đồ màu 4×4×4 (64 ô) từ mảng RGBA; bỏ pixel trong suốt. Trả null nếu không có pixel hợp lệ.
+  function histBuild(data) {
+    if (!data || typeof data.length !== 'number' || data.length < 4) return null;
+    const h = new Float32Array(64); let n = 0;
+    for (let i = 0; i + 3 < data.length; i += 4) {
+      if (data[i + 3] < 128) continue;
+      h[((data[i] >> 6) & 3) * 16 + ((data[i + 1] >> 6) & 3) * 4 + ((data[i + 2] >> 6) & 3)]++; n++;
+    }
+    if (!n) return null;
+    for (let i = 0; i < 64; i++) h[i] /= n;
+    return h;
+  }
+  // Độ giống nhau của hai biểu đồ (giao nhau, 0–1). Thiếu dữ liệu: 0,5 (trung tính, không loại cũng không ưu tiên).
+  function histSim(a, b) {
+    if (!a || !b || a.length !== 64 || b.length !== 64) return 0.5;
+    let s = 0; for (let i = 0; i < 64; i++) s += Math.min(a[i], b[i]);
+    return Number.isFinite(s) ? Math.min(1, Math.max(0, s)) : 0.5;
+  }
+  // Khớp mẫu ảnh xám theo tương quan chuẩn hoá (NCC, −1…1) trong cửa sổ. Chắc hơn so sánh hiệu tuyệt đối: nền sàn ít chi tiết không khớp được với người.
+  function bestNcc(win, ww, wh, tpl, tw, th) {
+    if (!win || !tpl || !(tw > 1) || !(th > 1) || tw > ww || th > wh || win.length < ww * wh || tpl.length < tw * th) return null;
+    const n = tw * th; let tm = 0; for (let i = 0; i < n; i++) tm += tpl[i]; tm /= n;
+    const tz = new Float32Array(n); let tv2 = 0; for (let i = 0; i < n; i++) { tz[i] = tpl[i] - tm; tv2 += tz[i] * tz[i]; }
+    if (!(tv2 > 1e-6)) return null;                                                // mẫu phẳng: không khớp được
+    let best = -2, bx = 0, by = 0;
+    for (let dy = 0; dy <= wh - th; dy++) for (let dx = 0; dx <= ww - tw; dx++) {
+      let m = 0; for (let y = 0; y < th; y++) { const o = (dy + y) * ww + dx; for (let x = 0; x < tw; x++) m += win[o + x]; } m /= n;
+      let cr = 0, wv = 0;
+      for (let y = 0; y < th; y++) { const o = (dy + y) * ww + dx, t0 = y * tw; for (let x = 0; x < tw; x++) { const d = win[o + x] - m; cr += d * tz[t0 + x]; wv += d * d; } }
+      const sc = wv > 1e-6 ? cr / Math.sqrt(wv * tv2) : 0;
+      if (sc > best) { best = sc; bx = dx; by = dy; }
+    }
+    return Number.isFinite(best) ? { s: best, dx: bx, dy: by } : null;
+  }
+  // Ghép tối ưu: mỗi hàng (VĐV) nhiều nhất một cột (ứng viên), nhiều cặp nhất rồi tổng chi phí nhỏ nhất. cost[i][j] = Infinity: không được phép.
+  function assignMin(cost) {
+    const n = cost.length, res = new Array(n).fill(-1);
+    if (!n) return res;
+    const m = Math.max(0, ...cost.map(r => r.length)); if (!m) return res;
+    let bestScore = -Infinity, cur = new Array(n).fill(-1); const used = new Array(m).fill(false);
+    const rec = (i, matched, sum) => {
+      if (i === n) { const sc = matched * 1e6 - sum; if (sc > bestScore) { bestScore = sc; res.splice(0, n, ...cur); } return; }
+      cur[i] = -1; rec(i + 1, matched, sum);
+      for (let j = 0; j < m; j++) {
+        const c = cost[i][j];
+        if (used[j] || !(typeof c === 'number' && Number.isFinite(c))) continue;
+        used[j] = true; cur[i] = j; rec(i + 1, matched + 1, sum + c); cur[i] = -1; used[j] = false;
+      }
+    };
+    rec(0, 0, 0);
+    return res;
+  }
+  const dist2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  // Ghép các VĐV đã gán (slots: {pos, hist, lastT}) với người nhận được (cands: {court, hist}) tại thời điểm t. Trả về chỉ số ứng viên hoặc −1 cho từng VĐV.
+  function matchSlots(slots, cands, t, o) {
+    o = Object.assign({ minSim: 0.25, wApp: 1.2, base: 1.2, maxGate: 3.5 }, o || {});
+    const cost = slots.map(s => cands.map(c => {
+      if (!s || !Array.isArray(s.pos) || !c || !Array.isArray(c.court)) return Infinity;
+      const d = dist2(c.court, s.pos); if (!Number.isFinite(d)) return Infinity;
+      const lost = Number.isFinite(s.lastT) ? Math.max(0, num(t, 0) - s.lastT) : 3, gate = Math.min(o.maxGate, o.base + 3 * Math.min(lost, 3));
+      if (d > gate) return Infinity;
+      const sim = histSim(s.hist, c.hist);
+      if (s.hist && c.hist && sim < o.minSim) return Infinity;                      // màu áo quá khác: không phải người này
+      return d / gate + o.wApp * (1 - sim);
+    }));
+    return assignMin(cost);
+  }
+  // Trạng thái theo dõi: ok (≤ 1 s kể từ lần xác nhận cuối), weak (≤ 2,5 s), lost (lâu hơn hoặc tua nhảy), none (chưa gán).
+  function slotStatus(t, lastT) {
+    if (typeof lastT !== 'number' || !Number.isFinite(lastT) || lastT === -Infinity) return 'none';
+    const d = num(t, 0) - lastT;
+    if (d < -0.5) return 'lost';
+    return d <= 1 ? 'ok' : d <= 2.5 ? 'weak' : 'lost';
+  }
   /* PURE:END */
 
 
@@ -1061,11 +1136,11 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
   const A = {
     mode: 'idle', pts: [], H: null, Hinv: null, view: 'end', assignIdx: -1,
     rally: newRally(), lastT: -1, lastDetectAt: 0, lastSearchAt: 0, steps: 0, stepMs: 0, seekTimer: 0, pending: null, hasVideo: false, delegate: '', url: '',
-    slots: [0, 1, 2, 3].map(i => ({ color: COLORS[i], pos: null, anchor: null, lm: null, foot: null, lastT: -Infinity, dist: 0, vmax: 0, spd: 0, sta: 100, c: null, tpl: null, manual: false }))
+    slots: [0, 1, 2, 3].map(i => ({ color: COLORS[i], pos: null, anchor: null, lm: null, foot: null, lastT: -Infinity, dist: 0, vmax: 0, spd: 0, sta: 100, c: null, tpl: null, manual: false, hist: null, wasLost: false }))
   };
 
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  function status(msg, err) { const el = $('anStatus'); el.textContent = msg; el.style.color = err ? '#9f1239' : ''; if (err) CL.notify(msg, 'error'); }
+  function status(msg, err, quiet) { const el = $('anStatus'); el.textContent = msg; el.style.color = err ? '#9f1239' : ''; if (err && !quiet) CL.notify(msg, 'error'); }
   const S = () => Math.max(0.55, (cv.width || 1560) / 1560);
   const slotName = i => ($('anName' + i).value.trim() || 'VĐV ' + (i + 1)).slice(0, 14);
 
@@ -1185,16 +1260,12 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
     for (const p of all) if (!kept.some(k => cdist(k.court, p.court) < 0.7 || Math.hypot(k.c[0] - p.c[0], k.c[1] - p.c[1]) < 0.35 * Math.min(k.ph, p.ph))) kept.push(p);   // bỏ trùng giữa các ô
     return kept;
   }
-  // Theo dõi nhanh: chỉ cắt vùng nhỏ quanh vị trí cuối của VĐV rồi lấy người gần nhất
-  function trackSlot(s, t) {
+  // Người nhận được trong vùng nhỏ quanh VĐV. Không chọn sẵn ai: việc chọn do matchSlots quyết định cho cả nhóm cùng lúc.
+  function trackCands(s) {
     const vw = video.videoWidth, vh = video.videoHeight;
     const ph = Math.max(60, s.foot[1] - s.lm[0].y), side = Math.min(Math.max(ph * 3.4, 220), Math.min(vw, vh));
     const cx = s.foot[0], cy = (s.foot[1] + s.lm[0].y) / 2;
-    const r = { x: Math.min(Math.max(0, cx - side / 2), vw - side), y: Math.min(Math.max(0, cy - side / 2), vh - side), w: side, h: side };
-    let best = null, bd = side * 0.6;
-    for (const p of detectCrop(r)) { const d = Math.hypot(p.foot[0] - s.foot[0], p.foot[1] - s.foot[1]); if (d < bd) { bd = d; best = p; } }
-    if (best && cdist(best.court, s.pos) > Math.min(3.5, 1 + 8 * Math.max(0.1, t - s.lastT))) best = null;   // nhảy quá xa: khả năng là người khác
-    return best;
+    return detectCrop({ x: clamp(cx - side / 2, 0, vw - side), y: clamp(cy - side / 2, 0, vh - side), w: side, h: side });
   }
 
   /* ---------- Theo dõi bằng hình ảnh (khi mô hình không thấy người) ---------- */
@@ -1218,36 +1289,44 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
     for (let i = 0; i < g.length; i++) g[i] = 0.299 * d[4 * i] + 0.587 * d[4 * i + 1] + 0.114 * d[4 * i + 2];
     return { g, w: gw, h: gh };
   }
+  const appCv = document.createElement('canvas'), appCtx = appCv.getContext('2d', { willReadFrequently: true });
+  // Vùng thân người (vai–hông) để lấy màu áo; người giả lập (gán tay) thì lấy quanh tâm thân
+  function torsoBox(p) {
+    const pts = [11, 12, 23, 24].map(i => p.lm && p.lm[i]).filter(q => q && q.v > 0.3);
+    if (pts.length >= 3) {
+      const xs = pts.map(q => q.x), ys = pts.map(q => q.y), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      return { x: x0 + 0.15 * (x1 - x0), y: y0 + 0.1 * (y1 - y0), w: Math.max(6, 0.7 * (x1 - x0)), h: Math.max(6, 0.8 * (y1 - y0)) };
+    }
+    const ph = num(p.ph, 100);
+    return { x: p.c[0] - 0.11 * ph, y: p.c[1] - 0.14 * ph, w: 0.22 * ph, h: 0.28 * ph };
+  }
+  function grabHist(p) {
+    try {
+      const b = torsoBox(p), vw = video.videoWidth, vh = video.videoHeight;
+      const x = clamp(b.x, 0, vw - 2), y = clamp(b.y, 0, vh - 2), w = clamp(b.w, 2, vw - x), h = clamp(b.h, 2, vh - y);
+      if (!(w >= 3 && h >= 3)) return null;
+      appCv.width = appCv.height = 16; appCtx.drawImage(video, x, y, w, h, 0, 0, 16, 16);
+      return histBuild(appCtx.getImageData(0, 0, 16, 16).data);
+    } catch (e) { return null; }
+  }
+  function blendHist(a, b, k) { const o = new Float32Array(64); for (let i = 0; i < 64; i++) o[i] = (1 - k) * a[i] + k * b[i]; return o; }
   function makeTpl(c, ph, k) {
     const pw = 0.32 * ph, phh = 0.5 * ph, sc = Math.min(1, 36 / phh);
     const gr = grabGray(clamp(c[0], pw / 2, video.videoWidth - pw / 2), clamp(c[1], phh / 2, video.videoHeight - phh / 2), pw, phh, sc);
     return { ...gr, sc, pw, phh, ph, k: k || ph / estPh(c[0], c[1] + 0.65 * ph) };   // k: chiều cao thật / chiều cao ước tính theo hiệu chỉnh tại chỗ đó
   }
-  const meanOf = (g, o, n) => { let m = 0; for (let i = 0; i < n; i++) m += g[o + i]; return m / n; };
-  // Tìm lại mẫu ảnh trong cửa sổ quanh vị trí cũ (so khớp SAD đã trừ độ sáng trung bình)
+  // Tìm lại mẫu ảnh quanh vị trí cũ bằng tương quan chuẩn hoá (NCC). Chỉ nhận khi khớp ≥ 0,65: nền sàn ít chi tiết không đạt ngưỡng nên không còn "trôi" lên sàn trống.
   function trackTemplate(s) {
     const T = s.tpl, R = Math.max(24, 0.7 * T.ph);
     const win = grabGray(clamp(s.c[0], 0, video.videoWidth), clamp(s.c[1], 0, video.videoHeight), T.pw + 2 * R, T.phh + 2 * R, T.sc);
+    const r = bestNcc(win.g, win.w, win.h, T.g, T.w, T.h);
+    if (!r || r.s < 0.65) return null;                                                // không còn giống: coi như chưa thấy
     const ox = win.w - T.w, oy = win.h - T.h, n = T.w * T.h;
-    if (ox < 0 || oy < 0) return null;
-    const tm = meanOf(T.g, 0, n), tz = new Float32Array(n);
-    for (let i = 0; i < n; i++) tz[i] = T.g[i] - tm;
-    let best = Infinity, bx = 0, by = 0;
-    for (let dy = 0; dy <= oy; dy++) for (let dx = 0; dx <= ox; dx++) {
-      let m = 0;
-      for (let y = 0; y < T.h; y++) { const o = (dy + y) * win.w + dx; for (let x = 0; x < T.w; x++) m += win.g[o + x]; }
-      m /= n;
-      let sad = 0;
-      for (let y = 0; y < T.h && sad < best; y++) { const o = (dy + y) * win.w + dx, t0 = y * T.w; for (let x = 0; x < T.w; x++) sad += Math.abs(win.g[o + x] - m - tz[t0 + x]); }
-      if (sad < best) { best = sad; bx = dx; by = dy; }
-    }
-    if (best / n > 28) return null;                                              // không còn giống nữa: coi như mất
-    const nc = [s.c[0] + (bx - ox / 2) / T.sc, s.c[1] + (by - oy / 2) / T.sc];
+    const nc = [s.c[0] + (r.dx - ox / 2) / T.sc, s.c[1] + (r.dy - oy / 2) / T.sc];
     const p = synthPerson(nc, clamp(T.k * estPh(nc[0], nc[1] + 0.65 * T.ph), 0.03 * video.videoHeight, 0.7 * video.videoHeight));
     if (!p.court.every(Number.isFinite) || p.court[0] < -1.5 || p.court[0] > CW + 1.5 || p.court[1] < -2 || p.court[1] > CL_LEN + 2) return null;
-    const nt = makeTpl(nc, T.ph, T.k);                                                // cập nhật mẫu chậm để thích nghi mà ít trôi
-    if (nt.w === T.w && nt.h === T.h) for (let i = 0; i < n; i++) T.g[i] = 0.9 * T.g[i] + 0.1 * nt.g[i];
-    return p;
+    if (r.s >= 0.85) { const nt = makeTpl(nc, T.ph, T.k); if (nt.w === T.w && nt.h === T.h) for (let i = 0; i < n; i++) T.g[i] = 0.9 * T.g[i] + 0.1 * nt.g[i]; }   // chỉ cập nhật mẫu khi khớp rất chắc
+    p.ncc = r.s; return p;
   }
 
   /* ---------- Theo dõi ---------- */
@@ -1270,33 +1349,43 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
   }
   function updateTracks(t) {
     const dt = A.lastT >= 0 ? t - A.lastT : 0, track = dt > 0 && dt <= 1.5;
-    const found = new Map();
+    const confirmed = new Set();                                                    // chỉ những VĐV được XÁC NHẬN lần này mới cập nhật vị trí và lastT
+    // 1) VĐV theo dõi bằng nhận diện: gom người quanh từng VĐV rồi ghép cả nhóm cùng lúc (khoảng cách + màu áo)
+    const poseIdx = [], cands = [];
     A.slots.forEach((s, i) => {
-      if (!s.pos) return;
-      let p = (landmarker && !s.manual) ? trackSlot(s, t) : null;                  // người được gán tay (mô hình không thấy): chỉ dùng theo dõi hình ảnh
-      if (p) { if (s.tpl) s.tpl = makeTpl(p.c, s.tpl.ph, s.tpl.k); } else if (s.tpl) p = trackTemplate(s);
-      if (p) found.set(i, p);
+      if (!s.pos || s.manual || !landmarker) return;
+      poseIdx.push(i);
+      for (const p of trackCands(s)) if (!cands.some(c => cdist(c.court, p.court) < 0.5 && Math.hypot(c.c[0] - p.c[0], c.c[1] - p.c[1]) < 0.3 * Math.min(c.ph, p.ph))) cands.push(p);
     });
-    // Hai VĐV cùng trỏ vào một người: chỉ giữ VĐV đứng gần người đó hơn
-    const drop = new Set();
-    for (const [i, p] of found) for (const [j, q] of found) {
-      if (j > i && cdist(p.court, q.court) < 0.3) drop.add(cdist(A.slots[i].pos, p.court) <= cdist(A.slots[j].pos, q.court) ? j : i);
-    }
-    drop.forEach(i => found.delete(i));
-    found.forEach((p, i) => applyTrack(A.slots[i], p, t, dt, track));
-    // VĐV bị mất > 1,2 s: quét lại cả sân (tối đa mỗi 2,5 giây) và gán người gần vị trí cũ nhất
-    const lostIdx = A.slots.map((s, i) => i).filter(i => A.slots[i].pos && !found.has(i) && t - A.slots[i].lastT > 1.2);
-    if (lostIdx.length && performance.now() - A.lastSearchAt > 2500) {
+    cands.forEach(c => { c.hist = grabHist(c); });
+    const res = matchSlots(poseIdx.map(i => A.slots[i]), cands, t);
+    poseIdx.forEach((si, k) => {
+      if (res[k] < 0) return;
+      const s = A.slots[si], p = cands[res[k]];
+      applyTrack(s, p, t, dt, track); confirmed.add(si);
+      if (s.tpl) s.tpl = makeTpl(p.c, s.tpl.ph, s.tpl.k);
+      if (p.hist) s.hist = !s.hist ? p.hist : histSim(s.hist, p.hist) >= 0.6 ? blendHist(s.hist, p.hist, 0.1) : s.hist;   // thích nghi ánh sáng chậm, không học màu của người khác
+    });
+    // 2) Người mô hình không thấy (gán tay, bị che): khớp mẫu ảnh; chỉ nhận khi khớp mạnh và màu áo còn giống
+    A.slots.forEach((s, i) => {
+      if (!s.pos || confirmed.has(i) || !s.tpl) return;
+      const p = trackTemplate(s); if (!p) return;
+      p.hist = grabHist(p);
+      if (s.hist && p.hist && histSim(s.hist, p.hist) < 0.2) return;
+      if (A.slots.some((q, j) => j !== i && confirmed.has(j) && cdist(q.pos, p.court) < 0.4)) return;   // trùng người đã được VĐV khác xác nhận
+      applyTrack(s, p, t, dt, track); confirmed.add(i);
+    });
+    // 3) VĐV chưa được xác nhận > 1,2 s: quét lại cả sân (tối đa 2,5 giây/lần), ghép theo khoảng cách + màu áo
+    const lostIdx = A.slots.map((s, i) => i).filter(i => A.slots[i].pos && !confirmed.has(i) && t - A.slots[i].lastT > 1.2);
+    if (lostIdx.length && landmarker && performance.now() - A.lastSearchAt > 2500) {
       A.lastSearchAt = performance.now();
       const taken = A.slots.filter((s, i) => s.pos && !lostIdx.includes(i)).map(s => s.pos);
-      const people = (landmarker ? detectTiled(false) : []).filter(p => !taken.some(q => cdist(q, p.court) < 0.7));
-      const pairs = [];
-      lostIdx.forEach(i => { const s = A.slots[i], gate = Math.min(3.5, 1.2 + Math.min(t - s.lastT, 3)); people.forEach((p, pi) => { const d = cdist(p.court, s.pos); if (d <= gate) pairs.push([d, i, pi]); }); });
-      pairs.sort((a, b) => a[0] - b[0]);
-      const us = new Set(), up = new Set();
-      for (const [, i, pi] of pairs) { if (us.has(i) || up.has(pi)) continue; us.add(i); up.add(pi); applyTrack(A.slots[i], people[pi], t, dt, false); }
+      const people = detectTiled(false).filter(p => !taken.some(q => cdist(q, p.court) < 0.7));
+      people.forEach(p => { p.hist = grabHist(p); });
+      const r2 = matchSlots(lostIdx.map(i => A.slots[i]), people, t);
+      lostIdx.forEach((si, k) => { if (r2[k] < 0) return; const s = A.slots[si], p = people[r2[k]]; applyTrack(s, p, t, dt, false); s.manual = false; confirmed.add(si); if (!s.hist) s.hist = p.hist; });
     }
-    A.slots.forEach((s, i) => { if (s.pos && !found.has(i)) s.spd *= 0.8; });
+    A.slots.forEach((s, i) => { if (s.pos && !confirmed.has(i)) s.spd *= 0.8; });
     A.lastT = t;
   }
 
@@ -1307,9 +1396,15 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
     const w0 = performance.now();
     try { updateTracks(t); }
     catch (e) { console.error(e); status('Lỗi nhận diện: ' + (e.message || e), true); $('anTrack').checked = false; return; }
+    A.slots.forEach((sl, i) => {                                                    // báo một lần mỗi lần mất dấu, để người dùng gán lại
+      const st = slotStatus(t, sl.lastT);
+      if (st === 'lost' && sl.pos && !sl.wasLost) { sl.wasLost = true; status('Mất dấu "' + slotName(i) + '". Chọn tên đó ở bước 4 rồi bấm lại vào người để gán lại.', true); }
+      else if (st === 'ok') sl.wasLost = false;
+    });
     A.stepMs = A.stepMs ? A.stepMs * 0.8 + (performance.now() - w0) * 0.2 : performance.now() - w0;
     if (++A.steps % 6 === 0) {
-      const fps = 1000 / A.stepMs;
+      const fps = 1000 / A.stepMs, gone = A.slots.map((q, i) => (q.pos && slotStatus(t, q.lastT) === 'lost' ? slotName(i) : null)).filter(Boolean);
+      if (gone.length) { status('Mất dấu: ' + gone.join(', ') + '. Chọn tên rồi bấm lại vào người đó (bước 4) để gán lại.', true, true); return; }
       status('Đang theo dõi: khoảng ' + fps.toFixed(1) + ' lần/giây.' + (fps < 4 && video.playbackRate > 0.5 ? ' Máy xử lý chậm — hạ tốc độ phát xuống 0,25× để lấy nhiều mẫu hơn và quãng đường chính xác hơn.' : ''));
     }
   }
@@ -1327,6 +1422,7 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
     const s = A.slots[A.assignIdx];
     s.pos = best.court.slice(); s.anchor = best.court.slice(); s.lm = best.lm; s.foot = best.foot; s.c = best.c.slice(); s.manual = manual; s.lastT = video.currentTime;
     try { s.tpl = makeTpl(best.c, Math.max(0.03 * video.videoHeight, best.ph)); } catch (e) { s.tpl = null; }
+    s.hist = grabHist(best); s.wasLost = false;
     A.lastT = video.currentTime;
     const next = A.slots.findIndex(q => !q.pos);
     status((!modelOk ? 'Không tải được mô hình nhận diện (cần Internet: ' + modelErr + ') nên sẽ theo dõi bằng hình ảnh quanh chỗ bạn bấm (kém chính xác hơn). ' : manual ? 'Sẽ theo dõi bằng hình ảnh quanh người này (kém chính xác hơn nhận diện tự động). ' : '') + 'Đã gán "' + slotName(A.assignIdx) + '". ' + (next >= 0 ? 'Chọn tiếp: ' + slotName(next) + '.' : 'Đủ 4 người, bấm Phát để theo dõi.'));
@@ -1404,8 +1500,8 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
   function drawLabels(s, t) {
     A.slots.forEach((sl, i) => {
       if (!sl.lm || !sl.foot) return;
-      const lost = t - sl.lastT; if (lost > 2.5) return;
-      const nose = sl.lm[0], ph = Math.max(60, Math.max(sl.lm[27].y, sl.lm[28].y, sl.foot[1]) - nose.y), a = lost < 0.8 ? 1 : 0.4;
+      const st = slotStatus(t, sl.lastT); if (st !== 'ok' && st !== 'weak') return;          // mất dấu: ẩn nhãn và vòng, không vẽ ở chỗ cũ
+      const nose = sl.lm[0], ph = Math.max(60, Math.max(sl.lm[27].y, sl.lm[28].y, sl.foot[1]) - nose.y), a = st === 'ok' ? 1 : 0.45;
       ctx.save(); ctx.globalAlpha = a;
       // Vòng sáng dưới chân
       const rx = Math.min(Math.max(ph * 0.3, 16 * s), 130 * s), ry = rx * 0.3;
@@ -1414,7 +1510,7 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
       ctx.shadowBlur = 0; ctx.globalAlpha = a * 0.5; ctx.beginPath(); ctx.ellipse(sl.foot[0], sl.foot[1], rx * 1.3, ry * 1.3, 0, 0, 7); ctx.stroke();
       // Nhãn: TÊN + pin thể lực + số STA
       ctx.globalAlpha = a;
-      const name = slotName(i), fs = 22 * s, sta = Math.round(num(sl.sta, 100));
+      const name = slotName(i) + (st === 'weak' ? ' ?' : ''), fs = 22 * s, sta = Math.round(num(sl.sta, 100));
       ctx.font = `700 ${fs}px ${FONT}`; const nameW = ctx.measureText(name).width, numW = ctx.measureText(String(sta)).width;
       const batW = 30 * s, w = nameW + batW + numW + 46 * s, h = fs + 16 * s, k = 9 * s, x0 = nose.x - w / 2, cy = nose.y - ph * 0.16 - h;
       ctx.beginPath(); ctx.moveTo(x0 + k, cy); ctx.lineTo(x0 + w, cy); ctx.lineTo(x0 + w - k, cy + h); ctx.lineTo(x0, cy + h); ctx.closePath();
@@ -1455,14 +1551,15 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
     txt('DI CHUYỂN', P.x + P.w - 96 * s, P.y + 30 * s, 14 * s, '#7dd3fc', 700, 'right');
     txt('STA', P.x + P.w - 20 * s, P.y + 30 * s, 14 * s, '#7dd3fc', 700, 'right');
     A.slots.forEach((sl, i) => {
-      const y = P.y + 44 * s + i * 48 * s, ok = !!sl.pos, sta = Math.round(num(sl.sta, 100));
+      const y = P.y + 44 * s + i * 48 * s, ok = !!sl.pos, sta = Math.round(num(sl.sta, 100)), gone = ok && slotStatus(t, sl.lastT) === 'lost';
       ctx.globalAlpha = ok ? 1 : 0.4;
       ctx.fillStyle = sl.color; rr(P.x + 16 * s, y + 8 * s, 26 * s, 26 * s, 6 * s); ctx.fill();
       txt('ABCD'[i], P.x + 29 * s, y + 28 * s, 17 * s, '#06101c', 800, 'center');
       txt(fitText(slotName(i), P.w - 50 * s - 180 * s, 21 * s, 700), P.x + 54 * s, y + 29 * s, 21 * s, '#e8f1f8', 700);
       txt(ok ? sl.dist.toFixed(1) : '--', P.x + P.w - 100 * s, y + 29 * s, 21 * s, '#fff', 800, 'right');
-      txt('M', P.x + P.w - 94 * s, y + 29 * s, 13 * s, '#7dd3fc', 700);
-      txt(ok ? String(sta) : '--', P.x + P.w - 20 * s, y + 29 * s, 22 * s, ok ? staColor(sta) : '#94a3b8', 800, 'right');
+      if (!gone) txt('M', P.x + P.w - 94 * s, y + 29 * s, 13 * s, '#7dd3fc', 700);
+      if (gone) txt('MẤT DẤU', P.x + P.w - 20 * s, y + 28 * s, 14 * s, '#f87171', 800, 'right');
+      else txt(ok ? String(sta) : '--', P.x + P.w - 20 * s, y + 29 * s, 22 * s, ok ? staColor(sta) : '#94a3b8', 800, 'right');
       const bw = P.w - 74 * s;
       ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(P.x + 54 * s, y + 38 * s, bw, 4 * s);
       if (ok) { ctx.fillStyle = sl.color; ctx.fillRect(P.x + 54 * s, y + 38 * s, bw * sta / 100, 4 * s); }
@@ -1590,7 +1687,7 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
     if (A.url) URL.revokeObjectURL(A.url);
     A.url = URL.createObjectURL(f); video.src = A.url; video.load();
     A.hasVideo = false; A.mode = 'idle'; A.H = A.Hinv = null; A.pts = []; A.assignIdx = -1; A.lastT = -1;
-    A.steps = 0; A.stepMs = 0; A.pending = null; A.slots.forEach(s => { s.pos = s.anchor = s.lm = s.foot = s.c = s.tpl = null; s.manual = false; s.lastT = -Infinity; s.dist = s.vmax = s.spd = 0; s.sta = 100; });
+    A.steps = 0; A.stepMs = 0; A.pending = null; A.slots.forEach(s => { s.pos = s.anchor = s.lm = s.foot = s.c = s.tpl = s.hist = null; s.manual = false; s.wasLost = false; s.lastT = -Infinity; s.dist = s.vmax = s.spd = 0; s.sta = 100; });
     A.rally = newRally(); renderRallyBtn(); renderSlots(); setPointer();
     status('Đang mở video…');
   };
