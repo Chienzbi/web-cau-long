@@ -339,7 +339,7 @@ tbody tr.top{background:#edfbf7}
     
     <!--AN_SECTION_START-->
       <section id="analysis" class="view" aria-label="Phân tích video trận đấu">
-        <div class="section-heading"><div><h2>Phân tích video trận</h2><p>Mở video trận, đánh dấu 4 góc sân và gán tên 4 VĐV. Trang vẽ tên, vòng dưới chân, quãng đường chạy và bản đồ sân lên video. Video được xử lý ngay trên máy bạn, không tải lên đâu cả (lần đầu cần Internet để tải mô hình nhận diện khoảng 6 MB).</p></div></div>
+        <div class="section-heading"><div><h2>Phân tích video trận</h2><p>Mở video trận, đánh dấu 4 góc sân và gán tên 4 VĐV. Trang vẽ tên, vòng dưới chân, quãng đường chạy, STA và bản đồ chiến thuật lên video. Video được xử lý ngay trên máy bạn, không tải lên đâu cả (lần đầu cần Internet để tải mô hình nhận diện khoảng 6 MB).</p></div></div>
         <div class="card an-steps">
           <div class="an-step"><b>1</b><div><label for="anMatch">Chọn trận để lấy tên 4 VĐV (hoặc tự nhập)</label><select id="anMatch" class="input"></select>
             <div class="an-names"><input class="input" id="anName0" maxlength="14" placeholder="VĐV 1 (đội A)" /><input class="input" id="anName1" maxlength="14" placeholder="VĐV 2 (đội A)" /><input class="input" id="anName2" maxlength="14" placeholder="VĐV 3 (đội B)" /><input class="input" id="anName3" maxlength="14" placeholder="VĐV 4 (đội B)" /></div></div></div>
@@ -355,13 +355,13 @@ tbody tr.top{background:#edfbf7}
         <div class="an-bar"><button class="btn sm primary" id="anPlay" type="button">▶ Phát</button><input id="anSeek" type="range" min="0" max="1000" value="0" aria-label="Tua video" /><span id="anTime" class="an-time">00:00.0 / 00:00.0</span></div>
         <div class="an-bar">
           <select id="anSpeed" class="input an-auto" aria-label="Tốc độ phát"><option value="1">1×</option><option value="0.5">0,5×</option><option value="0.25">0,25×</option></select>
-          <select id="anPhase" class="input an-auto" aria-label="Pha"><option>--</option><option>Giao cầu</option><option>Đang đánh cầu</option><option>Nghỉ giữa pha</option></select>
-          <button class="btn sm" id="anShotMinus" type="button">− Cú đánh</button><button class="btn sm" id="anShotPlus" type="button" title="Phím tắt: S">+ Cú đánh</button>
+          <button class="btn sm primary" id="anRally" type="button" title="Phím tắt: R">▶ Bắt đầu pha (R)</button>
+          <button class="btn sm" id="anShotMinus" type="button">− Cú đánh</button><button class="btn sm" id="anShotPlus" type="button" title="Phím tắt: S">+ Cú đánh (S)</button>
           <button class="btn sm ghost" id="anReset" type="button">Đặt lại số liệu</button><button class="btn sm ghost" id="anCsv" type="button">⬇ Xuất CSV</button>
           <label class="an-check"><input type="checkbox" id="anShowCourt" checked /> Hiện khung sân</label>
         </div>
         <div class="info-strip" id="anStatus">Chọn trận và video để bắt đầu.</div>
-        <p class="sub">Lưu ý: vị trí và quãng đường là ước tính từ video, độ chính xác phụ thuộc góc quay và việc người bị che. Số cú đánh do bạn bấm tay. Tốc độ cầu không được đo.</p>
+        <p class="sub">Lưu ý: vị trí và quãng đường là ước tính từ video, độ chính xác phụ thuộc góc quay và việc người bị che. Thời gian pha và số cú đánh do bạn bấm tay (R: bắt đầu/kết thúc pha, S: thêm cú đánh). Tốc độ cầu chưa được đo nên hiện "--". STA là điểm thể lực ước tính theo công thức cố định, không phải số đo sinh lý: trong pha trừ 0,25 điểm mỗi mét chạy và 1,5 điểm mỗi giây chạy nhanh (trên 3 m/s); giữa các pha hồi 1 điểm mỗi giây.</p>
       </section>
 <!--AN_SECTION_END-->
     </main>
@@ -994,13 +994,74 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
   const CORNER_NAMES = ['gần-trái', 'gần-phải', 'xa-phải', 'xa-trái'];
   const FONT = '"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif';
 
+  /* PURE:START — logic thuần (không dùng DOM), có kiểm thử riêng */
+  // STA (thể lực ước tính, 0–100): KHÔNG phải số đo sinh lý. Trong pha: trừ 0,25 điểm mỗi mét chạy và 1,5 điểm mỗi giây chạy nhanh (> 3 m/s);
+  // giữa các pha: hồi 1 điểm mỗi giây. Công thức cố định để mọi người đọc cùng một cách.
+  const STA = { perMeter: 0.25, perSprintSec: 1.5, sprintMs: 3, recoverPerSec: 1, maxDt: 1.5 };
+  const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+  function staApply(sta, dDist, dt, spd, rallyActive) {
+    let v = num(sta, 100); dt = num(dt, 0);
+    if (dt < 0 || dt > STA.maxDt) dt = 0;                                         // tua video hoặc khoảng nhảy lớn: không cộng/trừ theo thời gian
+    if (rallyActive) v -= Math.max(0, num(dDist, 0)) * STA.perMeter + (num(spd, 0) > STA.sprintMs ? dt * STA.perSprintSec : 0);
+    else v += dt * STA.recoverPerSec;
+    return Math.min(100, Math.max(0, v));
+  }
+  // Pha cầu (ghi tay): đồng hồ theo thời gian video; bấm "+ Cú đánh" khi chưa có pha sẽ tự bắt đầu pha.
+  const newRally = () => ({ active: false, t0: 0, shots: 0, list: [] });
+  const tv = t => Math.max(0, num(t, 0));
+  function rallyStart(R, t) { if (R.active) return false; R.active = true; R.t0 = tv(t); R.shots = 0; return true; }
+  function rallyEnd(R, t) {
+    if (!R.active) return null;
+    R.active = false;
+    const end = Math.max(R.t0, tv(t)), item = { start: R.t0, end, dur: end - R.t0, shots: R.shots };
+    R.list.push(item); return item;
+  }
+  function rallyShot(R, t, delta) {
+    if (delta > 0) { if (!R.active) rallyStart(R, t); R.shots += 1; }
+    else if (R.active) R.shots = Math.max(0, R.shots - 1);
+  }
+  function rallyView(R, t) {
+    if (R.active) return { active: true, time: Math.max(0, tv(t) - R.t0), shots: R.shots };
+    const l = R.list[R.list.length - 1];
+    return l ? { active: false, time: l.dur, shots: l.shots } : { active: false, time: 0, shots: 0 };
+  }
+  function fmtRally(t) {
+    const c = Math.min(99 * 6000 + 5999, Math.floor(Math.max(0, num(t, 0)) * 100 + 1e-6)), m = Math.floor(c / 6000), s = Math.floor((c % 6000) / 100), h = c % 100;
+    return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0') + '.' + String(h).padStart(2, '0');
+  }
+  // Bố cục lớp phủ: 3 ô trên cùng ở giữa; bảng VĐV bên trái, bản đồ bên phải. Màn hình hẹp (điện thoại, video dọc) thì xếp xuống dưới hàng 3 ô.
+  function hudLayout(W, H, sBase) {
+    const BASE = 250 * 3 + 14 * 2 + 24 * 2;                                       // bề ngang tối thiểu của hàng 3 ô (đơn vị gốc)
+    const s = Math.max(0.2, Math.min(num(sBase, 1), W / BASE));
+    const m = 24 * s, gap = 14 * s, pw = 250 * s, ph = 92 * s, topW = 3 * pw + 2 * gap;
+    const plW = 340 * s, plH = (44 + 4 * 48) * s, mpW = 170 * s, mpH = 310 * s;
+    const L = { s, top: { x: (W - topW) / 2, y: m, w: topW, h: ph, pw, gap } };
+    if ((W - topW) / 2 - m >= Math.max(plW, mpW) + gap) {
+      L.players = { x: m, y: m, w: plW, h: plH }; L.map = { x: W - m - mpW, y: m, w: mpW, h: mpH };
+    } else {
+      const y2 = m + ph + gap;
+      L.players = { x: m, y: y2, w: plW, h: plH };
+      L.map = W - 2 * m - plW - gap >= mpW ? { x: W - m - mpW, y: y2, w: mpW, h: mpH } : { x: m, y: y2 + plH + gap, w: mpW, h: mpH };
+    }
+    return L;
+  }
+  // CSV: bọc ngoặc kép, nhân đôi dấu ngoặc kép, và chặn công thức Excel (ô bắt đầu bằng = + - @ thì thêm dấu ' đứng trước)
+  function csvCell(v) {
+    let s = v === null || v === undefined ? '' : String(v);
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return '"' + s.replace(/"/g, '""') + '"';
+  }
+  function buildCsv(rows) { return '﻿' + rows.map(r => r.map(csvCell).join(',')).join('\r\n'); }
+  /* PURE:END */
+
+
   const video = $('anVideo'), cv = $('anCanvas'), ctx = cv.getContext('2d');
   const off = document.createElement('canvas'), offCtx = off.getContext('2d');
   let landmarker = null, loading = null;
   const A = {
     mode: 'idle', pts: [], H: null, Hinv: null, view: 'end', assignIdx: -1,
-    shots: 0, lastT: -1, lastDetectAt: 0, lastSearchAt: 0, steps: 0, stepMs: 0, seekTimer: 0, pending: null, hasVideo: false, delegate: '', url: '',
-    slots: [0, 1, 2, 3].map(i => ({ color: COLORS[i], pos: null, anchor: null, lm: null, foot: null, lastT: -Infinity, dist: 0, vmax: 0, spd: 0, c: null, tpl: null, manual: false }))
+    rally: newRally(), lastT: -1, lastDetectAt: 0, lastSearchAt: 0, steps: 0, stepMs: 0, seekTimer: 0, pending: null, hasVideo: false, delegate: '', url: '',
+    slots: [0, 1, 2, 3].map(i => ({ color: COLORS[i], pos: null, anchor: null, lm: null, foot: null, lastT: -Infinity, dist: 0, vmax: 0, spd: 0, sta: 100, c: null, tpl: null, manual: false }))
   };
 
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1201,8 +1262,9 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
       const ph = Math.max(40, p.foot[1] - p.lm[0].y);
       const sigma = cdist(p.court, applyH(A.H, p.foot[0], p.foot[1] + 0.04 * ph));   // sai số vị trí (m) nếu bàn chân lệch 4% chiều cao người
       const thr = Math.min(1.0, Math.max(0.25, 3 * sigma));
-      const step = cdist(np, s.anchor);
+      const step = cdist(np, s.anchor), d0 = s.dist;
       if (step > thr) { if (step <= 9 * dt + 1.5) s.dist += step; s.anchor = np.slice(); }
+      s.sta = staApply(s.sta, s.dist - d0, dt, s.spd, A.rally.active);
     } else s.anchor = np.slice();
     s.pos = np; s.lm = p.lm; s.foot = p.foot; s.c = p.c.slice(); s.lastT = t;
   }
@@ -1324,86 +1386,115 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
     A.pts.forEach((p, i) => { ctx.beginPath(); ctx.arc(p[0], p[1], 9 * s, 0, 7); ctx.fill(); txt(String(i + 1), p[0] + 14 * s, p[1] - 12 * s, 26 * s, '#facc15', 800); });
     ctx.restore();
   }
+  const staColor = v => (v > 60 ? '#4ade80' : v > 30 ? '#fbbf24' : '#f87171');
+  function chamfer(x, y, w, h, c) {
+    ctx.beginPath(); ctx.moveTo(x + c, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + h - c); ctx.lineTo(x + w - c, y + h); ctx.lineTo(x, y + h); ctx.lineTo(x, y + c); ctx.closePath();
+  }
+  function panel(x, y, w, h, color, s) {
+    ctx.save(); chamfer(x, y, w, h, 12 * s); ctx.fillStyle = 'rgba(6,14,26,.80)'; ctx.fill();
+    ctx.shadowColor = color; ctx.shadowBlur = 16 * s; ctx.lineWidth = 2.5 * s; ctx.strokeStyle = color; ctx.stroke(); ctx.restore();
+  }
+  function fitText(t, maxW, size, weight) {
+    ctx.font = `${weight || 600} ${size}px ${FONT}`;
+    if (ctx.measureText(t).width <= maxW) return t;
+    while (t.length > 1 && ctx.measureText(t + '…').width > maxW) t = t.slice(0, -1);
+    return t + '…';
+  }
+
   function drawLabels(s, t) {
     A.slots.forEach((sl, i) => {
       if (!sl.lm || !sl.foot) return;
       const lost = t - sl.lastT; if (lost > 2.5) return;
-      const nose = sl.lm[0], ph = Math.max(60, Math.max(sl.lm[27].y, sl.lm[28].y, sl.foot[1]) - nose.y);
-      ctx.save(); ctx.globalAlpha = lost < 0.8 ? 1 : 0.4;
+      const nose = sl.lm[0], ph = Math.max(60, Math.max(sl.lm[27].y, sl.lm[28].y, sl.foot[1]) - nose.y), a = lost < 0.8 ? 1 : 0.4;
+      ctx.save(); ctx.globalAlpha = a;
+      // Vòng sáng dưới chân
       const rx = Math.min(Math.max(ph * 0.3, 16 * s), 130 * s), ry = rx * 0.3;
-      ctx.lineWidth = 4 * s; ctx.strokeStyle = sl.color; ctx.fillStyle = sl.color + '33';
+      ctx.shadowColor = sl.color; ctx.shadowBlur = 18 * s; ctx.lineWidth = 4 * s; ctx.strokeStyle = sl.color; ctx.fillStyle = sl.color + '44';
       ctx.beginPath(); ctx.ellipse(sl.foot[0], sl.foot[1], rx, ry, 0, 0, 7); ctx.fill(); ctx.stroke();
-      ctx.globalAlpha *= 0.5; ctx.beginPath(); ctx.ellipse(sl.foot[0], sl.foot[1], rx * 1.3, ry * 1.3, 0, 0, 7); ctx.stroke();
-      ctx.globalAlpha = lost < 0.8 ? 1 : 0.4;
-      const name = slotName(i), fs = 24 * s; ctx.font = `700 ${fs}px ${FONT}`;
-      const w = ctx.measureText(name).width + 22 * s, h = fs + 14 * s, cx = nose.x, cy = nose.y - ph * 0.16 - h;
-      ctx.fillStyle = 'rgba(8,20,30,.88)'; rr(cx - w / 2, cy, w, h, 8 * s); ctx.fill();
-      ctx.lineWidth = 2.5 * s; ctx.strokeStyle = sl.color; ctx.stroke();
-      ctx.fillStyle = sl.color; ctx.beginPath(); ctx.moveTo(cx - 7 * s, cy + h); ctx.lineTo(cx + 7 * s, cy + h); ctx.lineTo(cx, cy + h + 9 * s); ctx.fill();
-      txt(name, cx, cy + h - 10 * s, fs, '#fff', 700, 'center');
+      ctx.shadowBlur = 0; ctx.globalAlpha = a * 0.5; ctx.beginPath(); ctx.ellipse(sl.foot[0], sl.foot[1], rx * 1.3, ry * 1.3, 0, 0, 7); ctx.stroke();
+      // Nhãn: TÊN + pin thể lực + số STA
+      ctx.globalAlpha = a;
+      const name = slotName(i), fs = 22 * s, sta = Math.round(num(sl.sta, 100));
+      ctx.font = `700 ${fs}px ${FONT}`; const nameW = ctx.measureText(name).width, numW = ctx.measureText(String(sta)).width;
+      const batW = 30 * s, w = nameW + batW + numW + 46 * s, h = fs + 16 * s, k = 9 * s, x0 = nose.x - w / 2, cy = nose.y - ph * 0.16 - h;
+      ctx.beginPath(); ctx.moveTo(x0 + k, cy); ctx.lineTo(x0 + w, cy); ctx.lineTo(x0 + w - k, cy + h); ctx.lineTo(x0, cy + h); ctx.closePath();
+      ctx.fillStyle = 'rgba(6,14,26,.88)'; ctx.fill();
+      ctx.shadowColor = sl.color; ctx.shadowBlur = 10 * s; ctx.lineWidth = 2.5 * s; ctx.strokeStyle = sl.color; ctx.stroke(); ctx.shadowBlur = 0;
+      ctx.beginPath(); ctx.moveTo(nose.x, cy + h); ctx.lineTo(nose.x, nose.y - ph * 0.05); ctx.strokeStyle = sl.color; ctx.lineWidth = 2 * s; ctx.stroke();
+      txt(name, x0 + 16 * s, cy + h - 11 * s, fs, '#fff', 700);
+      const bx = x0 + 16 * s + nameW + 10 * s, by = cy + h / 2 - 6 * s;
+      ctx.lineWidth = 1.5 * s; ctx.strokeStyle = '#cbd5e1'; ctx.strokeRect(bx, by, batW, 12 * s);
+      ctx.fillStyle = staColor(sta); ctx.fillRect(bx + 2 * s, by + 2 * s, Math.max(0, (batW - 4 * s) * sta / 100), 8 * s);
+      txt(String(sta), bx + batW + 8 * s, cy + h - 11 * s, fs, staColor(sta), 800);
       ctx.restore();
     });
   }
-  function drawTop(s, t) {
-    const x = 30 * s, y = 24 * s, w = 880 * s, h = 90 * s;
-    ctx.fillStyle = 'rgba(8,20,30,.86)'; rr(x, y, w, h, 14 * s); ctx.fill();
-    ctx.fillStyle = '#2dd4bf'; ctx.fillRect(x + 14 * s, y, w - 28 * s, 3 * s);
-    const spd = Math.max(0, ...A.slots.map(q => q.pos ? q.spd : 0));
-    const cols = [
-      ['PHA', $('anPhase').value, 26],
-      ['THỜI GIAN', fmtTime(t), 34],
-      ['CÚ ĐÁNH', String(A.shots), 34],
-      ['TỐC ĐỘ CHẠY (ƯỚC TÍNH)', spd > 0.05 ? spd.toFixed(1) + ' m/s' : '--', 30]
+
+  function drawHud(t) {
+    const L = hudLayout(cv.width, cv.height, S()), s = L.s, T = L.top, rv = rallyView(A.rally, t);
+    ctx.save();
+    // Ba ô trên cùng: thời gian pha, số cú đánh, tốc độ cầu (chưa đo)
+    const blink = rv.active && Math.floor(performance.now() / 500) % 2 === 0;
+    const cells = [
+      { color: '#22d3ee', title: 'THỜI GIAN PHA', value: fmtRally(rv.time), unit: '', dot: rv.active },
+      { color: '#d946ef', title: 'SỐ CÚ ĐÁNH', value: String(rv.shots), unit: 'CÚ' },
+      { color: '#facc15', title: 'TỐC ĐỘ CẦU', value: '--', unit: 'KM/H' }
     ];
-    const cw = [270, 190, 150, 250];
-    let cx = x + 26 * s;
-    cols.forEach(([lab, val, fs], i) => {
-      txt(lab, cx, y + 34 * s, 14 * s, '#9fb3c4', 600);
-      txt(val, cx, y + 74 * s, fs * s, '#fff', 800);
-      cx += cw[i] * s;
+    cells.forEach((c, i) => {
+      const x = T.x + i * (T.pw + T.gap);
+      panel(x, T.y, T.pw, T.h, c.color, s);
+      let tx = x + 20 * s;
+      if (c.dot) { ctx.fillStyle = blink ? '#ef4444' : '#7f1d1d'; ctx.beginPath(); ctx.arc(x + 24 * s, T.y + 26 * s, 6 * s, 0, 7); ctx.fill(); tx = x + 38 * s; }
+      txt(c.title, tx, T.y + 31 * s, 15 * s, c.color, 700);
+      txt(c.value, x + 20 * s, T.y + 78 * s, 40 * s, '#fff', 800);
+      if (c.unit) { const w = ctx.measureText(c.value).width; txt(c.unit, x + 20 * s + w + 8 * s, T.y + 78 * s, 17 * s, c.color, 700); }
     });
-  }
-  function drawStamina(s) {
-    const x = 30 * s, w = 410 * s, rowH = 40 * s, h = 58 * s + rowH * 4, y = cv.height - h - 30 * s;
-    ctx.fillStyle = 'rgba(8,20,30,.86)'; rr(x, y, w, h, 14 * s); ctx.fill();
-    txt('THỂ LỰC · QUÃNG ĐƯỜNG', x + 22 * s, y + 36 * s, 15 * s, '#9fb3c4', 700);
-    const max = Math.max(20, ...A.slots.map(q => q.dist));
+    // Bảng VĐV: tên, quãng đường (MOVE), thể lực ước tính (STA)
+    const P = L.players; panel(P.x, P.y, P.w, P.h, '#38bdf8', s);
+    txt('VĐV', P.x + 20 * s, P.y + 30 * s, 14 * s, '#7dd3fc', 700);
+    txt('DI CHUYỂN', P.x + P.w - 96 * s, P.y + 30 * s, 14 * s, '#7dd3fc', 700, 'right');
+    txt('STA', P.x + P.w - 20 * s, P.y + 30 * s, 14 * s, '#7dd3fc', 700, 'right');
     A.slots.forEach((sl, i) => {
-      const ry = y + 62 * s + i * rowH, cy = ry + 14 * s, ok = !!sl.pos;
+      const y = P.y + 44 * s + i * 48 * s, ok = !!sl.pos, sta = Math.round(num(sl.sta, 100));
       ctx.globalAlpha = ok ? 1 : 0.4;
-      ctx.fillStyle = sl.color; ctx.beginPath(); ctx.arc(x + 30 * s, cy, 7 * s, 0, 7); ctx.fill();
-      txt(slotName(i), x + 48 * s, cy + 8 * s, 22 * s, '#e8f1f8', 700);
-      ctx.fillStyle = 'rgba(255,255,255,.12)'; rr(x + 170 * s, cy - 6 * s, 150 * s, 12 * s, 6 * s); ctx.fill();
-      const bw = Math.max(0, Math.min(1, sl.dist / max)) * 150 * s;
-      if (bw > 1) { ctx.fillStyle = sl.color; rr(x + 170 * s, cy - 6 * s, Math.max(bw, 12 * s), 12 * s, 6 * s); ctx.fill(); }
-      txt(sl.dist.toFixed(1), x + 366 * s, cy + 8 * s, 22 * s, '#e8f1f8', 800, 'right');
-      txt('m', x + 374 * s, cy + 8 * s, 15 * s, '#9fb3c4', 600);
+      ctx.fillStyle = sl.color; rr(P.x + 16 * s, y + 8 * s, 26 * s, 26 * s, 6 * s); ctx.fill();
+      txt('ABCD'[i], P.x + 29 * s, y + 28 * s, 17 * s, '#06101c', 800, 'center');
+      txt(fitText(slotName(i), P.w - 50 * s - 180 * s, 21 * s, 700), P.x + 54 * s, y + 29 * s, 21 * s, '#e8f1f8', 700);
+      txt(ok ? sl.dist.toFixed(1) : '--', P.x + P.w - 100 * s, y + 29 * s, 21 * s, '#fff', 800, 'right');
+      txt('M', P.x + P.w - 94 * s, y + 29 * s, 13 * s, '#7dd3fc', 700);
+      txt(ok ? String(sta) : '--', P.x + P.w - 20 * s, y + 29 * s, 22 * s, ok ? staColor(sta) : '#94a3b8', 800, 'right');
+      const bw = P.w - 74 * s;
+      ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(P.x + 54 * s, y + 38 * s, bw, 4 * s);
+      if (ok) { ctx.fillStyle = sl.color; ctx.fillRect(P.x + 54 * s, y + 38 * s, bw * sta / 100, 4 * s); }
       ctx.globalAlpha = 1;
     });
-  }
-  function drawMini(s, t) {
-    const w = 310 * s, h = 170 * s, x = cv.width - w - 30 * s, y = cv.height - h - 30 * s;
-    ctx.fillStyle = 'rgba(8,20,30,.86)'; rr(x, y, w, h, 14 * s); ctx.fill();
-    txt('BẢN ĐỒ SÂN', x + 18 * s, y + 30 * s, 14 * s, '#9fb3c4', 700);
-    const mx = x + 14 * s, my = y + 42 * s, mw = w - 28 * s, mh = h - 56 * s;
-    const P = (a, b) => [mx + b / CL_LEN * mw, my + a / CW * mh];
-    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.5 * s;
-    for (const [a, b] of COURT_LINES) { const p = P(a[0], a[1]), q = P(b[0], b[1]); ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); }
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5 * s; { const p = P(0, NET), q = P(CW, NET); ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); }
+    // Bản đồ chiến thuật: sân dọc, lưới nằm ngang ở giữa
+    const M = L.map; panel(M.x, M.y, M.w, M.h, '#e879f9', s);
+    const side = A.view === 'side', topLab = side ? 'BÊN PHẢI' : 'PHÍA XA', botLab = side ? 'BÊN TRÁI' : 'PHÍA GẦN';
+    txt(topLab, M.x + M.w / 2, M.y + 26 * s, 14 * s, '#4ade80', 700, 'center');
+    txt(botLab, M.x + M.w / 2, M.y + M.h - 12 * s, 14 * s, '#22d3ee', 700, 'center');
+    const ct = M.y + 36 * s, ch = M.h - 36 * s - 30 * s, cw = ch * CW / CL_LEN, cx0 = M.x + (M.w - cw) / 2;
+    const Pm = (a, b) => [cx0 + a / CW * cw, ct + (1 - b / CL_LEN) * ch];
+    ctx.fillStyle = 'rgba(16,185,129,.20)'; ctx.fillRect(cx0, ct, cw, ch);
+    ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 1.5 * s;
+    for (const [a, b] of COURT_LINES) { const p = Pm(a[0], a[1]), q = Pm(b[0], b[1]); ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); }
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 3 * s; { const p = Pm(0, NET), q = Pm(CW, NET); ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); }
     A.slots.forEach(sl => {
       if (!sl.pos || t - sl.lastT > 3) return;
-      const p = P(Math.min(Math.max(sl.pos[0], 0), CW), Math.min(Math.max(sl.pos[1], 0), CL_LEN));
-      ctx.fillStyle = sl.color; ctx.beginPath(); ctx.arc(p[0], p[1], 7 * s, 0, 7); ctx.fill();
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5 * s; ctx.stroke();
+      const p = Pm(clamp(sl.pos[0], 0, CW), clamp(sl.pos[1], 0, CL_LEN));
+      ctx.shadowColor = sl.color; ctx.shadowBlur = 10 * s; ctx.fillStyle = sl.color; ctx.beginPath(); ctx.arc(p[0], p[1], 7 * s, 0, 7); ctx.fill();
+      ctx.shadowBlur = 0; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5 * s; ctx.stroke();
     });
+    ctx.restore();
   }
+
   function draw() {
     const W = cv.width; if (!W) return;
     ctx.clearRect(0, 0, W, cv.height);
     const s = S(), t = video.currentTime || 0;
     if (A.H && $('anShowCourt').checked) drawCourt(s);
     if (A.mode === 'calib') drawCalib(s);
-    drawLabels(s, t); drawTop(s, t); drawStamina(s); drawMini(s, t);
+    drawLabels(s, t); drawHud(t);
     if (A.pending) {
       const [px, py] = A.pending.c; ctx.save(); ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3 * s;
       ctx.beginPath(); ctx.arc(px, py, 12 * s, 0, 7); ctx.moveTo(px - 20 * s, py); ctx.lineTo(px + 20 * s, py); ctx.moveTo(px, py - 20 * s); ctx.lineTo(px, py + 20 * s); ctx.stroke();
@@ -1446,7 +1537,7 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
   function finishCalib() {
     try {
       applyCalib(A.pts.slice(), $('anView').value);
-      A.slots.forEach(q => { if (q.foot) { q.pos = applyH(A.H, q.foot[0], q.foot[1]); q.anchor = q.pos.slice(); q.dist = 0; q.vmax = 0; } });   // hiệu chỉnh lại: tính lại vị trí trên sân
+      A.slots.forEach(q => { if (q.foot) { q.pos = applyH(A.H, q.foot[0], q.foot[1]); q.anchor = q.pos.slice(); q.dist = 0; q.vmax = 0; q.sta = 100; } });   // hiệu chỉnh lại: tính lại vị trí trên sân
       try { localStorage.setItem(CALIB_KEY, JSON.stringify({ pts: A.pts, view: A.view, vw: video.videoWidth, vh: video.videoHeight })); } catch (e) {}
       A.mode = 'idle'; setPointer();
       A.assignIdx = A.slots.findIndex(q => !q.pos); renderSlots(); setPointer();
@@ -1458,8 +1549,8 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
     try { const j = JSON.parse(localStorage.getItem(CALIB_KEY) || 'null'); return j && j.vw === video.videoWidth && j.vh === video.videoHeight ? j : null; } catch (e) { return null; }
   }
   function resetStats() {
-    A.shots = 0;
-    A.slots.forEach(s => { s.dist = 0; s.vmax = 0; s.spd = 0; if (s.pos) s.anchor = s.pos.slice(); });
+    A.rally = newRally(); renderRallyBtn();
+    A.slots.forEach(s => { s.dist = 0; s.vmax = 0; s.spd = 0; s.sta = 100; if (s.pos) s.anchor = s.pos.slice(); });
     draw();
   }
   function fillMatches() {
@@ -1499,8 +1590,8 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
     if (A.url) URL.revokeObjectURL(A.url);
     A.url = URL.createObjectURL(f); video.src = A.url; video.load();
     A.hasVideo = false; A.mode = 'idle'; A.H = A.Hinv = null; A.pts = []; A.assignIdx = -1; A.lastT = -1;
-    A.steps = 0; A.stepMs = 0; A.pending = null; A.slots.forEach(s => { s.pos = s.anchor = s.lm = s.foot = s.c = s.tpl = null; s.manual = false; s.lastT = -Infinity; s.dist = s.vmax = s.spd = 0; });
-    A.shots = 0; renderSlots(); setPointer();
+    A.steps = 0; A.stepMs = 0; A.pending = null; A.slots.forEach(s => { s.pos = s.anchor = s.lm = s.foot = s.c = s.tpl = null; s.manual = false; s.lastT = -Infinity; s.dist = s.vmax = s.spd = 0; s.sta = 100; });
+    A.rally = newRally(); renderRallyBtn(); renderSlots(); setPointer();
     status('Đang mở video…');
   };
   video.addEventListener('loadedmetadata', () => {
@@ -1530,18 +1621,26 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
     catch (e) { status(e.message, true); }
   };
   $('anReset').onclick = resetStats;
-  $('anShotPlus').onclick = () => { A.shots++; draw(); };
-  $('anShotMinus').onclick = () => { A.shots = Math.max(0, A.shots - 1); draw(); };
+  function renderRallyBtn() { const b = $('anRally'); b.textContent = A.rally.active ? '■ Kết thúc pha (R)' : '▶ Bắt đầu pha (R)'; b.classList.toggle('danger', A.rally.active); }
+  function toggleRally() { const t = video.currentTime || 0; if (A.rally.active) rallyEnd(A.rally, t); else rallyStart(A.rally, t); renderRallyBtn(); draw(); }
+  function addShot(d) { rallyShot(A.rally, video.currentTime || 0, d); renderRallyBtn(); draw(); }
+  $('anRally').onclick = toggleRally;
+  $('anShotPlus').onclick = () => addShot(1);
+  $('anShotMinus').onclick = () => addShot(-1);
   document.addEventListener('keydown', e => {
-    if (!$('analysis').classList.contains('active') || /^(INPUT|SELECT|TEXTAREA)$/.test((e.target.tagName || '')) || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.key === 's' || e.key === 'S') { A.shots++; draw(); }
+    if (!$('analysis').classList.contains('active') || /^(INPUT|SELECT|TEXTAREA)$/.test((e.target.tagName || '')) || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    if (e.key === 's' || e.key === 'S') addShot(1);
+    else if (e.key === 'r' || e.key === 'R') toggleRally();
   });
   $('anCsv').onclick = () => {
-    const q = v => '"' + String(v).replace(/"/g, '""') + '"';
-    const rows = [['VĐV', 'Quãng đường (m)', 'Tốc độ chạy cao nhất (m/s)'],
-      ...A.slots.map((s, i) => [slotName(i), s.dist.toFixed(1), s.vmax.toFixed(1)]),
-      ['Cú đánh (ghi tay)', A.shots, ''], ['Thời gian video (s)', (video.currentTime || 0).toFixed(1), '']];
-    const blob = new Blob(['﻿' + rows.map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const R = A.rally, now = video.currentTime || 0;
+    const rows = [['VĐV', 'Quãng đường (m)', 'Tốc độ chạy cao nhất (m/s)', 'STA ước tính (0-100)'],
+      ...A.slots.map((s, i) => [slotName(i), s.dist.toFixed(1), s.vmax.toFixed(1), Math.round(num(s.sta, 100))]),
+      [], ['Pha', 'Bắt đầu (s)', 'Thời lượng (s)', 'Số cú đánh (ghi tay)'],
+      ...R.list.map((p, i) => [i + 1, p.start.toFixed(2), p.dur.toFixed(2), p.shots]),
+      ...(R.active ? [['Đang diễn ra', R.t0.toFixed(2), Math.max(0, now - R.t0).toFixed(2), R.shots]] : []),
+      [], ['Thời gian video (s)', now.toFixed(1)]];
+    const blob = new Blob([buildCsv(rows)], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob), a = document.createElement('a');
     a.href = url; a.download = 'phan-tich-tran.csv'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
   };
@@ -1568,7 +1667,7 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){navigato
   });
   document.querySelector('.nav button[data-tab="analysis"]').addEventListener('click', fillMatches);
   $('anMatch').addEventListener('focus', fillMatches);
-  fillMatches(); renderSlots(); setPointer(); loop();
+  fillMatches(); renderSlots(); setPointer(); renderRallyBtn(); loop();
 })();
 </script>
 <!--AN_SCRIPT_END-->

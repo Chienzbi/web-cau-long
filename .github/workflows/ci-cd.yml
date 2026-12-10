@@ -26,6 +26,8 @@ jobs:
           node-version: 20
       - name: Kiểm tra cú pháp script và id trong index.html
         run: node scripts/check.js
+      - name: Kiểm thử logic tab Phân tích
+        run: node scripts/analysis-logic.test.js
 
   build:
     name: Đóng gói
