@@ -343,9 +343,18 @@
       "aId": "id_mwj6hs9j_537wq6c8",
       "bId": "id_mwj6hs9j_hemgfo7t",
       "round": 3,
-      "sets": null,
-      "scoreA": null,
-      "scoreB": null
+      "sets": [
+        [
+          21,
+          9
+        ],
+        [
+          21,
+          12
+        ]
+      ],
+      "scoreA": 42,
+      "scoreB": 21
     },
     {
       "id": "id_mwmx4ob5_4u2uylir",
@@ -451,36 +460,72 @@
       "aId": "id_mwj6hs9j_8ct0r7hu",
       "bId": "id_mwj6hs9j_zuxu9r2d",
       "round": 5,
-      "sets": null,
-      "scoreA": null,
-      "scoreB": null
+      "sets": [
+        [
+          14,
+          21
+        ],
+        [
+          9,
+          21
+        ]
+      ],
+      "scoreA": 23,
+      "scoreB": 42
     },
     {
       "id": "id_mwmx4ob5_5txm2vsa",
       "aId": "id_mwj6hs9j_6gzwx11o",
       "bId": "id_mwj6hs9j_bb3x8c36",
       "round": 5,
-      "sets": null,
-      "scoreA": null,
-      "scoreB": null
+      "sets": [
+        [
+          16,
+          21
+        ],
+        [
+          18,
+          21
+        ]
+      ],
+      "scoreA": 34,
+      "scoreB": 42
     },
     {
       "id": "id_mwmx4ob5_z3yzytkw",
       "aId": "id_mwj6hs9j_537wq6c8",
       "bId": "id_mwj6hs9j_59erfxos",
       "round": 5,
-      "sets": null,
-      "scoreA": null,
-      "scoreB": null
+      "sets": [
+        [
+          21,
+          6
+        ],
+        [
+          21,
+          6
+        ]
+      ],
+      "scoreA": 42,
+      "scoreB": 12
     },
     {
       "id": "id_mwmx4ob5_ayczsdx1",
       "aId": "id_mwj6hs9j_hemgfo7t",
       "bId": "id_mwj6hs9j_ntufsq9u",
       "round": 5,
-      "sets": null,
-      "scoreA": null,
-      "scoreB": null
+      "sets": [
+        [
+          21,
+          15
+        ],
+        [
+          5,
+          21
+        ]
+      ],
+      "scoreA": 26,
+      "scoreB": 36
     },
     {
       "id": "id_mwmx4ob5_zrny8w3p",
@@ -550,9 +595,18 @@
       "aId": "id_mwj6hs9j_bb3x8c36",
       "bId": "id_mwj6hs9j_ntufsq9u",
       "round": 7,
-      "sets": null,
-      "scoreA": null,
-      "scoreB": null
+      "sets": [
+        [
+          21,
+          15
+        ],
+        [
+          21,
+          16
+        ]
+      ],
+      "scoreA": 42,
+      "scoreB": 31
     },
     {
       "id": "id_mwmx4ob5_oc1u2uka",
